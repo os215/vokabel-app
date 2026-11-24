@@ -1,0 +1,32 @@
+# Forge notes – vokabel-app (Vokabel Trainer)
+
+## Stack
+- Java 25, Spring Boot 4.1 (web, security, oauth2-client, Thymeleaf, Data JPA, actuator), Maven.
+- MariaDB (prod). Schema is managed by Hibernate `ddl-auto: update` – no migrations.
+- Frontend: Thymeleaf templates + vanilla JS in `src/main/resources/{templates,static}` (PWA).
+
+## Layout
+- `src/main/java/net/suevern/vokabel/` – `SecurityConfig`, `api/` (REST: `/api/vocab`, `/api/users`),
+  `web/` (page controllers), `entity/`, `repository/`, `security/` (user details + OIDC role mapping).
+- `src/main/resources/application.yml` – config via env: `DATABASE_URL/USER/PASSWORD`, `CLIENT_ID/SECRET`, `TENANT_ID`.
+- `src/test/` – only a dev launcher (`VokabelServerTestApplication`, KeePass/jasypt based) and test resources;
+  **there are no real test cases**. `mvn test` just compiles everything.
+- Root `Dockerfile` expects a prebuilt jar in `target/`; Forge uses its own multi-stage `.forge/Dockerfile` instead.
+
+## Forge setup
+- `.forge/Dockerfile`: stage `build` (maven:3.9-eclipse-temurin-25, deps in image's ~/.m2), stage `test`
+  (`mvn -B -o test`, offline), stage `runtime` (temurin 25 JRE, non-root, port 8080).
+- `.forge/compose.yml`: `app` (port 8080) + `db` (mariadb:11, volume `db-data`, healthcheck) + `test`
+  (profile `test`). Test command: `docker compose -f .forge/compose.yml --profile test run --rm --build test`.
+- Health: `/actuator/health` (public). `/` redirects (302) to `/login` when not signed in.
+
+## Gotchas
+- `application.yml` uses `issuer-uri` discovery for Azure, which fails at startup without a real tenant
+  (and needs internet). Compose overrides this via `SPRING_APPLICATION_JSON`: the `azure` registration is pointed at a
+  static provider `azure-static` (Microsoft `common` endpoints) with explicit grant type/redirect URI. An empty
+  `issuer-uri` does NOT work ("issuer cannot be empty"). Azure sign-in is non-functional with the dummy client ID.
+- No users are seeded. Internal email/password accounts are always VISITOR; POWERUSER only comes from Azure roles.
+  For a dev login, insert a user into MariaDB once the app has created the tables (password = BCrypt hash):
+  `INSERT INTO app_user(email,password,name,enabled,created_at,updated_at) VALUES ('demo@example.com','<bcrypt>','Demo',1,NOW(),NOW());`
+  then `INSERT INTO user_roles(user_id,role) VALUES (<id>,'VISITOR');`
+- Database export job writes to `EXPORT_DIRECTORY` (`/app/exports` in the container, not persisted).
