@@ -1,0 +1,10 @@
+{
+  "web": true,
+  "port": 8080,
+  "health": "/actuator/health",
+  "home": "/",
+  "ui": true,
+  "test": "docker compose -f .forge/compose.yml --profile test run --rm --build test",
+  "stack": "Java 25 / Spring Boot 4 / Maven / MariaDB",
+  "summary": "Vokabel Trainer: a vocabulary-learning web app (Spring Boot + Thymeleaf) with email/password and Azure sign-in, backed by MariaDB. Runs as a Java jar in Docker next to a MariaDB container."
+}
