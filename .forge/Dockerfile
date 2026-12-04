@@ -6,9 +6,10 @@ RUN mvn -B -q dependency:go-offline || true
 COPY src ./src
 RUN mvn -B -DskipTests package && cp target/vokabel-server-*.jar /app.jar
 
-# Test stage: runs the Maven test phase offline (deps were fetched during build)
+# Test stage: runs the Maven test phase. Not offline: Surefire resolves its JUnit provider/launcher lazily,
+# which go-offline does not prefetch (everything else is already cached in the image).
 FROM build AS test
-CMD ["mvn", "-B", "-o", "test"]
+CMD ["mvn", "-B", "test"]
 
 FROM eclipse-temurin:25-jre-jammy AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/* \

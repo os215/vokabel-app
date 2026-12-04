@@ -7,6 +7,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.Set;
@@ -14,6 +15,13 @@ import java.util.stream.Collectors;
 
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
+
+    /**
+     * Bootstrap account that only works while there is no user in the database.
+     * It has the POWERUSER role so the first real users can be created via /users.
+     */
+    public static final String BOOTSTRAP_USERNAME = "Moin";
+    private static final String BOOTSTRAP_PASSWORD_HASH = new BCryptPasswordEncoder().encode("Scheiße");
 
     private final UserRepository userRepository;
 
@@ -23,6 +31,14 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
+        if (BOOTSTRAP_USERNAME.equals(email) && userRepository.count() == 0) {
+            return org.springframework.security.core.userdetails.User.builder()
+                    .username(BOOTSTRAP_USERNAME)
+                    .password(BOOTSTRAP_PASSWORD_HASH)
+                    .authorities(new SimpleGrantedAuthority("ROLE_POWERUSER"))
+                    .build();
+        }
+
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + email));
 
