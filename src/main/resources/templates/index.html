@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Vokabel" />
   <title>Vokabel Trainer</title>
-  <meta name="theme-color" content="#4F46E5" />
+  <meta name="theme-color" content="#7C3AED" />
   <meta name="build-version" th:content="${buildVersion}" />
   <meta name="build-date" th:content="${#temporals.format(buildDate, 'yyyy-MM-dd''T''HH:mm:ss''Z''')}" />
   <link rel="stylesheet" href="/styles.css" />
@@ -66,8 +66,15 @@
     <section class="content-panel active" data-panel="practice">
       <div id="practiceSetup">
         <div class="welcome-card">
+          <div class="welcome-emoji" id="welcomeEmoji">🚀</div>
           <h2>Bereit zum Lernen?</h2>
+          <p class="welcome-greeting" id="welcomeGreeting">Jede Vokabel bringt dich weiter!</p>
           <p class="stats-summary" id="statsSummary">Wähle eine Liste aus</p>
+          <div class="mastery" id="mastery" style="display:none">
+            <div class="mastery-bar"><div class="mastery-fill" id="masteryFill"></div></div>
+            <div class="mastery-label"><span id="masteryText"></span><span id="masteryPercent"></span></div>
+          </div>
+          <p class="best-streak" id="bestStreak" style="display:none"></p>
           <label class="toggle-control">
             <input type="checkbox" id="reverseToggle" />
             <span>🔄 Umgekehrt üben (Deutsch → Original)</span>
@@ -77,6 +84,10 @@
       </div>
 
       <div id="practiceCard" class="practice-card" style="display:none">
+        <div class="practice-top">
+          <span id="scoreBadge" class="score-badge">⭐ 0</span>
+          <span id="streakBadge" class="streak-badge">🔥 0</span>
+        </div>
         <div class="progress-bar">
           <div class="progress-fill" id="progressBar"></div>
         </div>
@@ -85,6 +96,7 @@
           <input id="answer" class="answer-input" placeholder="Deine Antwort..." autocomplete="off" />
         </div>
         <div id="practiceResult" class="practice-result" style="display:none">
+          <div id="resultStars" class="result-stars"></div>
           <p id="resultSummary" class="result-summary"></p>
           <ul id="wrongList" class="wrong-list"></ul>
         </div>

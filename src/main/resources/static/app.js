@@ -12,6 +12,116 @@ let wrongWords = []       // words answered wrong in the current round
 let listSelector, newListBtn, listEl, addForm, wordIn, transIn, startBtn, reverseToggle
 let practiceCard, practiceSetup, cardWord, answerIn, checkBtn, nextBtn, markCorrect, feedback, stats, statsSummary, progressBar
 let practiceResult, resultSummary, wrongList, retryWrongBtn
+let streakBadge, scoreBadge, resultStars
+
+// Motivation (ticket #46): streak of correct answers in a row, points per round, best streak (per device)
+let streak = 0
+let roundScore = 0
+let bestStreak = Number(localStorage.getItem('bestStreak')) || 0
+
+const PRAISE = ['Richtig! 🎉', 'Super! 🌟', 'Klasse! 💪', 'Genau so! ✨', 'Stark! 🚀', 'Spitze! 🏆', 'Perfekt! 💯', 'Toll gemacht! 🥳']
+const STREAK_PRAISE = { 3: '3 in Folge – du bist on fire! 🔥', 5: '5 in Folge – unglaublich! 🤩', 10: '10 in Folge – Vokabel-Profi! 👑' }
+const ENCOURAGE = ['Fast! Beim nächsten Mal klappt\'s 💪', 'Nicht schlimm – so lernt man! 🌱', 'Kopf hoch, weiter geht\'s! 🙌', 'Gleich hast du\'s! 💡']
+const GREETINGS = [
+  ['🚀', 'Jede Vokabel bringt dich weiter!'],
+  ['🌈', 'Schön, dass du da bist – los geht\'s!'],
+  ['🧠', 'Dein Gehirn freut sich auf Training!'],
+  ['🏆', 'Heute holst du dir neue Sterne!'],
+  ['🦄', 'Ein paar Minuten reichen schon!'],
+  ['🎯', 'Ziel: eine neue Bestserie!']
+]
+const CONFETTI_COLORS = ['#f43f5e', '#f59e0b', '#10b981', '#06b6d4', '#8b5cf6', '#ec4899', '#facc15']
+
+function randomOf(list) {
+  return list[Math.floor(Math.random() * list.length)]
+}
+
+// A word counts as "sicher" (mastered) when it was answered correctly at least half of the time
+function isMastered(w) {
+  return (w.correct || 0) > 0 && (w.correct || 0) * 2 >= (w.attempts || 0)
+}
+
+// Star rating for a round: 3 = all right, 2 = at least 70 %, 1 = at least 40 %, else 0
+function starsFor(right, total) {
+  if (total <= 0) return 0
+  const ratio = right / total
+  if (ratio >= 1) return 3
+  if (ratio >= 0.7) return 2
+  if (ratio >= 0.4) return 1
+  return 0
+}
+
+function restartAnimation(el, cls) {
+  if (!el) return
+  el.classList.remove(cls)
+  void el.offsetWidth
+  el.classList.add(cls)
+}
+
+function launchConfetti(count = 80) {
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const box = document.createElement('div')
+  box.className = 'confetti'
+  for (let i = 0; i < count; i++) {
+    const piece = document.createElement('i')
+    piece.style.left = Math.random() * 100 + 'vw'
+    piece.style.background = randomOf(CONFETTI_COLORS)
+    piece.style.animationDuration = (1.8 + Math.random() * 1.8) + 's'
+    piece.style.animationDelay = (Math.random() * 0.5) + 's'
+    piece.style.setProperty('--drift', (Math.random() * 160 - 80) + 'px')
+    box.appendChild(piece)
+  }
+  document.body.appendChild(box)
+  setTimeout(() => box.remove(), 4500)
+}
+
+function renderMotivation() {
+  if (scoreBadge) scoreBadge.textContent = `⭐ ${roundScore}`
+  if (streakBadge) {
+    streakBadge.textContent = `🔥 ${streak}`
+    streakBadge.classList.toggle('visible', streak >= 2)
+  }
+}
+
+function setFeedback(type, main, sub) {
+  feedback.className = 'feedback ' + type
+  feedback.textContent = ''
+  const strong = document.createElement('span')
+  strong.textContent = main
+  feedback.appendChild(strong)
+  if (sub) {
+    const small = document.createElement('span')
+    small.className = 'feedback-sub'
+    small.textContent = sub
+    feedback.appendChild(small)
+  }
+  restartAnimation(practiceCard, type === 'correct' ? 'glow-correct' : 'glow-wrong')
+  practiceCard.classList.remove(type === 'correct' ? 'glow-wrong' : 'glow-correct')
+}
+
+function countCorrect() {
+  streak++
+  roundScore++
+  if (streak > bestStreak) {
+    bestStreak = streak
+    try { localStorage.setItem('bestStreak', String(bestStreak)) } catch (e) { /* ignore */ }
+  }
+  renderMotivation()
+  if (streak >= 2) restartAnimation(streakBadge, 'bump')
+}
+
+function updateWelcome() {
+  const [emoji, text] = randomOf(GREETINGS)
+  const emojiEl = document.getElementById('welcomeEmoji')
+  const greetEl = document.getElementById('welcomeGreeting')
+  if (emojiEl) emojiEl.textContent = emoji
+  if (greetEl) greetEl.textContent = text
+  const bestEl = document.getElementById('bestStreak')
+  if (bestEl) {
+    bestEl.style.display = bestStreak >= 2 ? 'block' : 'none'
+    bestEl.textContent = `🔥 Deine beste Serie: ${bestStreak} richtig in Folge`
+  }
+}
 
 // Permissions (mirrors server-side ListAccess; the server enforces them)
 function isOwnList(list) {
@@ -535,10 +645,20 @@ function updateStatsSummary() {
   if (!statsSummary) return
   const total = words.length
   const done = words.filter(w => w.attempts > 0).length
+  const mastery = document.getElementById('mastery')
   if (total === 0) {
     statsSummary.textContent = 'Noch keine Vokabeln vorhanden'
+    if (mastery) mastery.style.display = 'none'
   } else {
     statsSummary.textContent = `${total} Vokabeln · ${done} geübt`
+    if (mastery) {
+      const sure = words.filter(isMastered).length
+      const percent = Math.round(sure / total * 100)
+      mastery.style.display = 'block'
+      document.getElementById('masteryFill').style.width = percent + '%'
+      document.getElementById('masteryText').textContent = `💎 ${sure} von ${total} sicher`
+      document.getElementById('masteryPercent').textContent = `${percent} %`
+    }
   }
 }
 
@@ -571,6 +691,9 @@ function startRound(roundWords) {
   practiceQueue = shuffle(roundWords.slice())
   practiceTotal = practiceQueue.length
   wrongWords = []
+  streak = 0
+  roundScore = 0
+  renderMotivation()
   practiceResult.style.display = 'none'
   retryWrongBtn.style.display = 'none'
   answerIn.style.display = 'block'
@@ -594,12 +717,16 @@ function showRoundResult() {
   checkBtn.style.display = 'none'
   updateProgress()
   wrongList.innerHTML = ''
+  const stars = starsFor(practiceTotal - wrongWords.length, practiceTotal)
+  resultStars.innerHTML = [0, 1, 2].map(i => `<span class="${i < stars ? '' : 'star-off'}">⭐</span>`).join('')
+  if (stars >= 2) launchConfetti(stars === 3 ? 120 : 60)
+  restartAnimation(cardWord, 'pop')
   if (wrongWords.length === 0) {
     cardWord.textContent = '🎉 Fertig!'
     resultSummary.textContent = practiceTotal === 1 ? 'Alles richtig – super!' : `Alle ${practiceTotal} Vokabeln richtig – super!`
     retryWrongBtn.style.display = 'none'
   } else {
-    cardWord.textContent = '🏁 Runde geschafft'
+    cardWord.textContent = stars >= 2 ? '🏁 Starke Runde!' : '🏁 Runde geschafft'
     const right = practiceTotal - wrongWords.length
     resultSummary.textContent = `${right} von ${practiceTotal} richtig. Diese ${wrongWords.length === 1 ? 'Vokabel war' : wrongWords.length + ' Vokabeln waren'} falsch:`
     wrongWords.forEach(w => {
@@ -629,6 +756,7 @@ function nextCard() {
   feedback.textContent = ''
   feedback.className = 'feedback'
   answerIn.value = ''
+  practiceCard.classList.remove('glow-correct', 'glow-wrong', 'shake')
   checkBtn.style.display = 'block'
   nextBtn.style.display = 'none'
   markCorrect.style.display = 'none'
@@ -640,6 +768,7 @@ function nextCard() {
   
   current = practiceQueue.shift()
   cardWord.textContent = practiceReverse ? current.translation : current.word
+  restartAnimation(cardWord, 'pop')
   answerIn.placeholder = practiceReverse ? 'Wort eingeben...' : 'Übersetzung eingeben...'
   renderStats()
   updateProgress()
@@ -681,6 +810,10 @@ document.addEventListener('DOMContentLoaded', () => {
   resultSummary = document.getElementById('resultSummary')
   wrongList = document.getElementById('wrongList')
   retryWrongBtn = document.getElementById('retryWrong')
+  streakBadge = document.getElementById('streakBadge')
+  scoreBadge = document.getElementById('scoreBadge')
+  resultStars = document.getElementById('resultStars')
+  updateWelcome()
 
   // Navigation
   document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -813,16 +946,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const matchedDirect = ans === correct
     const matchedAlt = alternativesList.includes(ans)
     if (matchedDirect || matchedAlt) {
+      countCorrect()
+      const main = STREAK_PRAISE[streak] || randomOf(PRAISE)
       if (matchedAlt && !matchedDirect) {
-        feedback.textContent = `✓ Richtig (Alternative) — richtig: ${practiceReverse ? current.word : current.translation}`
+        setFeedback('correct', main, `Alternative erkannt – richtig: ${practiceReverse ? current.word : current.translation}`)
       } else {
-        feedback.textContent = '✓ Richtig!'
+        setFeedback('correct', main)
       }
-      feedback.className = 'feedback correct'
       current.correct = (current.correct || 0) + 1
     } else {
-      feedback.textContent = `✗ Falsch — richtig: ${practiceReverse ? current.word : current.translation}`
-      feedback.className = 'feedback incorrect'
+      streak = 0
+      renderMotivation()
+      setFeedback('incorrect', randomOf(ENCOURAGE), `Richtig ist: ${practiceReverse ? current.word : current.translation}`)
+      restartAnimation(practiceCard, 'shake')
       markCorrect.style.display = 'inline-block'
       markWrong(current)
     }
@@ -857,8 +993,8 @@ document.addEventListener('DOMContentLoaded', () => {
     current.alternatives = list.map(t => ({ text: t }))
     current.correct = (current.correct || 0) + 1
     unmarkWrong(current)
-    feedback.textContent = '✓ Richtig (markiert)'
-    feedback.className = 'feedback correct'
+    countCorrect()
+    setFeedback('correct', 'Alles klar – zählt als richtig! 👍', 'Deine Antwort wird künftig auch akzeptiert.')
     markCorrect.style.display = 'none'
     try {
       if (canEditCurrent()) {
