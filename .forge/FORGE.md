@@ -9,14 +9,14 @@
 - `src/main/java/net/suevern/vokabel/` – `SecurityConfig`, `api/` (REST: `/api/vocab`, `/api/users`),
   `web/` (page controllers), `entity/`, `repository/`, `security/` (user details + OIDC role mapping).
 - `src/main/resources/application.yml` – config via env: `DATABASE_URL/USER/PASSWORD`, `CLIENT_ID/SECRET`, `TENANT_ID`.
-- `src/test/` – only a dev launcher (`VokabelServerTestApplication`, KeePass/jasypt based) and test resources;
-  **there are no real test cases**. `mvn test` just compiles everything.
+- `src/test/` – dev launcher (`VokabelServerTestApplication`, KeePass/jasypt based, not a test) plus plain
+  JUnit/Mockito unit tests (e.g. `security/CustomUserDetailsServiceTest`). No Spring context/DB tests.
 - Root `Dockerfile` expects a prebuilt jar in `target/`; Forge uses its own multi-stage `.forge/Dockerfile` instead.
   Keep `apt-get install --no-install-recommends` in both Dockerfiles (Trivy flags it otherwise).
 
 ## Forge setup
 - `.forge/Dockerfile`: stage `build` (maven:3.9-eclipse-temurin-25, deps in image's ~/.m2), stage `test`
-  (`mvn -B -o test`, offline), stage `runtime` (temurin 25 JRE, non-root, port 8080).
+  (`mvn -B test`; NOT offline – Surefire's JUnit provider isn't prefetched by go-offline), stage `runtime` (temurin 25 JRE, non-root, port 8080).
 - `.forge/compose.yml`: `app` (port 8080) + `db` (mariadb:11, volume `db-data`, healthcheck) + `test`
   (profile `test`). Test command: `docker compose -f .forge/compose.yml --profile test run --rm --build test`.
 - Health: `/actuator/health` (public). `/` redirects (302) to `/login` when not signed in.
@@ -26,8 +26,11 @@
   (and needs internet). Compose overrides this via `SPRING_APPLICATION_JSON`: the `azure` registration is pointed at a
   static provider `azure-static` (Microsoft `common` endpoints) with explicit grant type/redirect URI. An empty
   `issuer-uri` does NOT work ("issuer cannot be empty"). Azure sign-in is non-functional with the dummy client ID.
-- No users are seeded. Internal email/password accounts are always VISITOR; POWERUSER only comes from Azure roles.
-  For a dev login, insert a user into MariaDB once the app has created the tables (password = BCrypt hash):
+- Bootstrap login (ticket #42): while `app_user` is empty, username `Moin` / password `Scheiße` signs in as
+  POWERUSER (in-memory, `CustomUserDetailsService`) so the first users can be created at `/users`. It stops working
+  as soon as one user exists. Login field is `type="text"` so non-email names are accepted.
+- Internal email/password accounts are always VISITOR; POWERUSER only comes from Azure roles (or the bootstrap login).
+  For a dev login you can also insert a user into MariaDB once the app has created the tables (password = BCrypt hash):
   `INSERT INTO app_user(email,password,name,enabled,created_at,updated_at) VALUES ('demo@example.com','<bcrypt>','Demo',1,NOW(),NOW());`
   then `INSERT INTO user_roles(user_id,role) VALUES (<id>,'VISITOR');`
 - Database export job writes to `EXPORT_DIRECTORY` (`/app/exports` in the container, not persisted).
