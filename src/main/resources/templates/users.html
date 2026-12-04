@@ -141,6 +141,14 @@
       color: #1e40af;
     }
 
+    .role-select {
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      background: #fff;
+    }
+
     .action-buttons {
       display: flex;
       gap: 5px;
@@ -195,7 +203,8 @@
       font-size: 14px;
     }
 
-    .form-group input {
+    .form-group input,
+    .form-group select {
       width: 100%;
       padding: 10px;
       border: 1px solid var(--border);
@@ -316,8 +325,15 @@
           <label for="newUserPassword">Passwort</label>
           <input type="password" id="newUserPassword" required minlength="6" />
         </div>
+        <div class="form-group">
+          <label for="newUserRole">Rolle</label>
+          <select id="newUserRole">
+            <option value="VISITOR">Besucher (nur Lesezugriff)</option>
+            <option value="MEMBER">Mitnutzer (eigene Listen, Anmerkungen)</option>
+          </select>
+        </div>
         <p style="font-size: 12px; color: var(--text-secondary); margin-top: -10px;">
-          Hinweis: Interne Benutzer erhalten automatisch die VISITOR-Rolle (nur Lesezugriff).
+          Hinweis: Admin-Rechte (POWERUSER) gibt es nur über die Azure-Anmeldung.
         </p>
         <div class="modal-actions">
           <button type="button" class="btn btn-secondary" onclick="closeCreateUserModal()">Abbrechen</button>
@@ -417,7 +433,10 @@
           <td>${escapeHtml(user.name)}</td>
           <td>${escapeHtml(user.email)}</td>
           <td>
-            ${user.roles.map(role => `<span class="role-badge">${role}</span>`).join(' ')}
+            <select class="role-select" onchange="changeRole(${user.id}, this.value)">
+              <option value="VISITOR" ${user.roles.includes('MEMBER') ? '' : 'selected'}>Besucher</option>
+              <option value="MEMBER" ${user.roles.includes('MEMBER') ? 'selected' : ''}>Mitnutzer</option>
+            </select>
           </td>
           <td>
             <span class="status-badge ${user.enabled ? 'status-active' : 'status-disabled'}">
@@ -455,12 +474,13 @@
       const name = document.getElementById('newUserName').value;
       const email = document.getElementById('newUserEmail').value;
       const password = document.getElementById('newUserPassword').value;
+      const role = document.getElementById('newUserRole').value;
 
       try {
         const response = await fetch('/api/users', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, email, password })
+          body: JSON.stringify({ name, email, password, role })
         });
 
         const data = await response.json();
@@ -476,6 +496,23 @@
         showAlert(error.message, 'error');
       }
     });
+
+    // Change role (Besucher <-> Mitnutzer)
+    async function changeRole(userId, role) {
+      try {
+        const response = await fetch(`/api/users/${userId}/role`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role })
+        });
+        if (!response.ok) throw new Error('Fehler beim Ändern der Rolle');
+        showAlert(`Rolle geändert: ${role === 'MEMBER' ? 'Mitnutzer' : 'Besucher'} (gilt ab der nächsten Anmeldung)`, 'success');
+        loadUsers();
+      } catch (error) {
+        showAlert(error.message, 'error');
+        loadUsers();
+      }
+    }
 
     // Disable User
     async function disableUser(userId, userName) {

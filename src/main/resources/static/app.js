@@ -10,6 +10,29 @@ let practiceReverse = false
 let listSelector, newListBtn, listEl, addForm, wordIn, transIn, startBtn, reverseToggle
 let practiceCard, practiceSetup, cardWord, answerIn, checkBtn, nextBtn, markCorrect, feedback, stats, statsSummary, progressBar
 
+// Permissions (mirrors server-side ListAccess; the server enforces them)
+function isOwnList(list) {
+  return !!list && !!window.usermail && list.ownerEmail === window.usermail
+}
+
+function canEditList(list) {
+  return !!list && (window.isPowerUser || (window.isMember && isOwnList(list)))
+}
+
+function canEditCurrent() {
+  return canEditList(currentList)
+}
+
+function canSendComments() {
+  return window.isPowerUser || window.isMember
+}
+
+function formatDateTime(value) {
+  if (!value) return ''
+  const d = new Date(value)
+  return isNaN(d) ? '' : d.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })
+}
+
 // API helpers
 async function apiGet(url) {
   const res = await fetch(url)
@@ -50,17 +73,39 @@ async function loadLists() {
     if (lists.length === 0) {
       listSelector.innerHTML = '<option value="">Keine Listen vorhanden</option>'
       currentListId = null
+      currentList = null
       words = []
       renderList()
       updateStatsSummary()
+      loadComments()
+      loadInbox()
       return
     }
-    lists.forEach(list => {
-      const opt = document.createElement('option')
-      opt.value = list.id
-      opt.textContent = list.name
-      listSelector.appendChild(opt)
-    })
+    const ownLists = lists.filter(isOwnList)
+    const otherLists = lists.filter(l => !isOwnList(l))
+    const addGroup = (label, groupLists) => {
+      if (groupLists.length === 0) return
+      const group = document.createElement('optgroup')
+      group.label = label
+      groupLists.forEach(list => {
+        const opt = document.createElement('option')
+        opt.value = list.id
+        opt.textContent = (list.published ? '' : '🔒 ') + list.name
+        group.appendChild(opt)
+      })
+      listSelector.appendChild(group)
+    }
+    if (ownLists.length > 0 && otherLists.length > 0) {
+      addGroup('Meine Listen', ownLists)
+      addGroup('Listen von anderen', otherLists)
+    } else {
+      lists.forEach(list => {
+        const opt = document.createElement('option')
+        opt.value = list.id
+        opt.textContent = (list.published ? '' : '🔒 ') + list.name
+        listSelector.appendChild(opt)
+      })
+    }
     const storedId = localStorage.getItem('vokabel-app:currentListId')
     if (storedId && lists.find(l => l.id == storedId)) {
       listSelector.value = storedId
@@ -68,6 +113,7 @@ async function loadLists() {
       listSelector.value = lists[0].id
     }
     await loadCurrentList()
+    loadInbox()
   } catch (e) {
     console.error('Failed to load lists', e)
     listSelector.innerHTML = '<option value="">Fehler beim Laden</option>'
@@ -82,6 +128,7 @@ async function loadCurrentList() {
     words = []
     renderList()
     updateStatsSummary()
+    loadComments()
     return
   }
   try {
@@ -92,15 +139,160 @@ async function loadCurrentList() {
     renderList()
     renderStats()
     updateStatsSummary()
+    loadComments()
   } catch (e) {
     console.error('Failed to load list', e)
+  }
+}
+
+// List header: owner, published state, owner controls
+function renderListHeader() {
+  const title = document.getElementById('listTitle')
+  const meta = document.getElementById('listMeta')
+  const ownerControls = document.getElementById('listOwnerControls')
+  const publishToggle = document.getElementById('publishToggle')
+  const deleteListBtn = document.getElementById('deleteListBtn')
+  const addHint = document.getElementById('addReadOnlyHint')
+  if (!title) return
+  const editable = canEditCurrent()
+  if (addForm) addForm.style.display = (currentList && !editable) ? 'none' : ''
+  if (addHint) addHint.style.display = (currentList && !editable) ? 'block' : 'none'
+  if (!currentList) {
+    title.textContent = 'Vokabeln'
+    meta.textContent = ''
+    ownerControls.style.display = 'none'
+    deleteListBtn.style.display = 'none'
+    return
+  }
+  title.textContent = currentList.name
+  const owner = isOwnList(currentList) ? 'dir' : currentList.ownerEmail
+  meta.textContent = `Erstellt von ${owner} · ${currentList.published ? 'veröffentlicht' : 'privat'}` +
+    (editable ? '' : ' · nur lesen')
+  ownerControls.style.display = editable ? 'block' : 'none'
+  publishToggle.checked = !!currentList.published
+  deleteListBtn.style.display = editable ? 'inline-block' : 'none'
+}
+
+// Notes ("Anmerkungen")
+function renderComment(c, { showList = false, onChange } = {}) {
+  const li = document.createElement('li')
+  if (c.done) li.classList.add('done')
+  const meta = document.createElement('div')
+  meta.className = 'comment-meta'
+  const author = c.authorEmail === window.usermail ? 'Du' : c.authorEmail
+  meta.textContent = (showList ? `${c.listName} · ` : '') + `${author} · ${formatDateTime(c.createdAt)}` +
+    (c.done ? ' · erledigt' : '')
+  const text = document.createElement('div')
+  text.className = 'comment-text'
+  text.textContent = c.text
+  li.appendChild(meta)
+  li.appendChild(text)
+
+  const isAuthor = c.authorEmail === window.usermail
+  const canManage = window.isPowerUser || (currentList && currentList.id === c.listId && isOwnList(currentList)) || showList
+  const actions = document.createElement('div')
+  actions.className = 'comment-actions'
+  const addAction = (label, handler, cls) => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.textContent = label
+    if (cls) b.className = cls
+    b.onclick = async () => {
+      try {
+        await handler()
+        if (onChange) await onChange()
+      } catch (e) {
+        alert('Aktion fehlgeschlagen')
+      }
+    }
+    actions.appendChild(b)
+  }
+  if (showList) {
+    addAction('Liste öffnen', async () => {
+      listSelector.value = c.listId
+      await loadCurrentList()
+    })
+  }
+  if (canManage) {
+    addAction(c.done ? 'Wieder öffnen' : 'Erledigt', () => apiPut(`/api/vocab/comments/${c.id}`, { done: !c.done }))
+  }
+  if (isAuthor || canManage) {
+    addAction('Bearbeiten', async () => {
+      const t = prompt('Anmerkung bearbeiten:', c.text)
+      if (t === null || !t.trim()) return
+      await apiPut(`/api/vocab/comments/${c.id}`, { text: t })
+    })
+    addAction('Löschen', async () => {
+      if (!confirm('Anmerkung wirklich löschen?')) return
+      await apiDelete(`/api/vocab/comments/${c.id}`)
+    }, 'danger')
+  }
+  if (actions.children.length > 0) li.appendChild(actions)
+  return li
+}
+
+async function loadComments() {
+  const card = document.getElementById('commentsCard')
+  const listUl = document.getElementById('comments')
+  const form = document.getElementById('commentForm')
+  const hint = document.getElementById('commentsHint')
+  renderListHeader()
+  if (!card) return
+  if (!currentList) {
+    card.style.display = 'none'
+    return
+  }
+  const seesAll = window.isPowerUser || isOwnList(currentList)
+  // Visitors without own notes see nothing here
+  if (!seesAll && !canSendComments()) {
+    card.style.display = 'none'
+    return
+  }
+  card.style.display = 'block'
+  form.style.display = canSendComments() ? 'block' : 'none'
+  hint.textContent = seesAll
+    ? 'Anmerkungen anderer Benutzer zu dieser Liste.'
+    : 'Du kannst diese Liste nicht verändern, aber eine Anmerkung senden. Sie ist nur für den Ersteller und die Admins sichtbar.'
+  try {
+    const comments = await apiGet(`/api/vocab/lists/${currentList.id}/comments`)
+    listUl.innerHTML = ''
+    if (comments.length === 0) {
+      listUl.innerHTML = '<li class="hint-text">Noch keine Anmerkungen</li>'
+    }
+    comments.forEach(c => listUl.appendChild(renderComment(c, {
+      onChange: async () => { await loadComments(); await loadInbox() }
+    })))
+  } catch (e) {
+    console.error('Failed to load comments', e)
+  }
+}
+
+// Open notes on lists the user is responsible for (own lists; all lists for admins)
+async function loadInbox() {
+  const card = document.getElementById('inboxCard')
+  const ul = document.getElementById('inbox')
+  if (!card || !canSendComments()) return
+  try {
+    const comments = await apiGet('/api/vocab/comments')
+    const open = comments.filter(c => !c.done && c.authorEmail !== window.usermail &&
+      (window.isPowerUser || c.listOwnerEmail === window.usermail))
+    card.style.display = open.length > 0 ? 'block' : 'none'
+    ul.innerHTML = ''
+    open.forEach(c => ul.appendChild(renderComment(c, {
+      showList: true,
+      onChange: async () => { await loadInbox(); await loadComments() }
+    })))
+  } catch (e) {
+    console.error('Failed to load notes', e)
   }
 }
 
 function renderList() {
   listEl.innerHTML = ''
   if (words.length === 0) {
-    listEl.innerHTML = '<li style="color:#94a3b8;padding:24px;text-align:center">Keine Vokabeln vorhanden<br><small>Füge neue Vokabeln hinzu</small></li>'
+    listEl.innerHTML = canEditCurrent()
+      ? '<li style="color:#94a3b8;padding:24px;text-align:center">Keine Vokabeln vorhanden<br><small>Füge neue Vokabeln hinzu</small></li>'
+      : '<li style="color:#94a3b8;padding:24px;text-align:center">Keine Vokabeln vorhanden</li>'
     return
   }
   words.forEach((w) => {
@@ -119,8 +311,8 @@ function renderList() {
         badge.className = 'alt-badge'
         badge.textContent = a.trim()
 
-        // Only show remove button for PowerUsers
-        if (window.isPowerUser) {
+        // Only show remove button for users who may edit the list
+        if (canEditCurrent()) {
           const remove = document.createElement('button')
           remove.className = 'alt-remove'
           remove.textContent = 'x'
@@ -141,8 +333,8 @@ function renderList() {
       li.appendChild(altWrap)
     }
 
-    // Only show delete button for PowerUsers
-    if (window.isPowerUser) {
+    // Only show delete button for users who may edit the list
+    if (canEditCurrent()) {
       const del = document.createElement('button')
       del.textContent = 'Löschen'
       del.onclick = async () => {
@@ -281,15 +473,65 @@ document.addEventListener('DOMContentLoaded', () => {
       const name = prompt('Name der neuen Liste:')
       if (!name) return
       try {
-        await apiPost('/api/vocab/lists', { name })
+        const created = await apiPost('/api/vocab/lists', { name })
+        localStorage.setItem('vokabel-app:currentListId', created.id)
         await loadLists()
+        if (!window.isPowerUser) {
+          alert('Die Liste ist zunächst privat. Unter „Liste“ kannst du sie veröffentlichen.')
+        }
       } catch (e) {
         alert('Fehler beim Erstellen der Liste')
       }
     }
   }
 
-  // Only set up addForm handler if form exists (PowerUsers only)
+  // Publish / delete list (owner or admin)
+  const publishToggle = document.getElementById('publishToggle')
+  if (publishToggle) {
+    publishToggle.onchange = async () => {
+      if (!currentList) return
+      try {
+        await apiPut(`/api/vocab/lists/${currentList.id}`, { published: publishToggle.checked })
+        await loadLists()
+      } catch (e) {
+        alert('Fehler beim Speichern')
+        publishToggle.checked = !publishToggle.checked
+      }
+    }
+  }
+  const deleteListBtn = document.getElementById('deleteListBtn')
+  if (deleteListBtn) {
+    deleteListBtn.onclick = async () => {
+      if (!currentList || !confirm(`Liste „${currentList.name}“ mit allen Vokabeln wirklich löschen?`)) return
+      try {
+        await apiDelete(`/api/vocab/lists/${currentList.id}`)
+        localStorage.removeItem('vokabel-app:currentListId')
+        await loadLists()
+      } catch (e) {
+        alert('Fehler beim Löschen der Liste')
+      }
+    }
+  }
+
+  // Send a note about the current list
+  const commentForm = document.getElementById('commentForm')
+  if (commentForm) {
+    commentForm.onsubmit = async (e) => {
+      e.preventDefault()
+      const textEl = document.getElementById('commentText')
+      const text = textEl.value.trim()
+      if (!text || !currentList) return
+      try {
+        await apiPost(`/api/vocab/lists/${currentList.id}/comments`, { text })
+        textEl.value = ''
+        await loadComments()
+      } catch (e) {
+        alert('Fehler beim Senden der Anmerkung')
+      }
+    }
+  }
+
+  // Only set up addForm handler if form exists (PowerUsers and Mitnutzer only)
   if (addForm) {
     addForm.onsubmit = async (e) => {
     e.preventDefault()
@@ -360,7 +602,9 @@ document.addEventListener('DOMContentLoaded', () => {
       markCorrect.style.display = 'inline-block'
     }
     try {
-      await apiPut(`/api/vocab/words/${current.id}`, { correct: current.correct, attempts: current.attempts })
+      if (canEditCurrent()) {
+        await apiPut(`/api/vocab/words/${current.id}`, { correct: current.correct, attempts: current.attempts })
+      }
     } catch (e) {
       console.error('Failed to update word stats', e)
     }
@@ -391,7 +635,9 @@ document.addEventListener('DOMContentLoaded', () => {
     feedback.className = 'feedback correct'
     markCorrect.style.display = 'none'
     try {
-      await apiPut(`/api/vocab/words/${current.id}`, { correct: current.correct, attempts: current.attempts, alternatives: altStr })
+      if (canEditCurrent()) {
+        await apiPut(`/api/vocab/words/${current.id}`, { correct: current.correct, attempts: current.attempts, alternatives: altStr })
+      }
     } catch (e) {
       console.error('Failed to update word stats', e)
     }

@@ -62,6 +62,16 @@ public class GlobalModelControllerAdvice {
         return false;
     }
 
+    @ModelAttribute("isMember")
+    public Boolean isMember() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null) {
+            return authentication.getAuthorities().stream()
+                    .anyMatch(auth -> "ROLE_MEMBER".equals(auth.getAuthority()));
+        }
+        return false;
+    }
+
     @ModelAttribute("isVisitor")
     public Boolean isVisitor() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();

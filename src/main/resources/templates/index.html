@@ -18,6 +18,8 @@
   <script th:inline="javascript">
     /*<![CDATA[*/
     window.isPowerUser = /*[[${isPowerUser}]]*/ false;
+    window.isMember = /*[[${isMember}]]*/ false;
+    window.usermail = /*[[${usermail}]]*/ null;
     /*]]>*/
   </script>
 </head>
@@ -29,7 +31,7 @@
       <select id="listSelector" class="list-selector">
         <option value="">Lade Listen...</option>
       </select>
-      <button id="newListBtn" class="icon-btn" title="Neue Liste" th:if="${isPowerUser}">+</button>
+      <button id="newListBtn" class="icon-btn" title="Neue Liste" th:if="${isPowerUser or isMember}">+</button>
     </div>
   </header>
 
@@ -39,7 +41,7 @@
       <span class="nav-icon">✏️</span>
       <span class="nav-label">Üben</span>
     </button>
-    <button class="nav-btn" data-tab="add" th:if="${isPowerUser}">
+    <button class="nav-btn" data-tab="add" th:if="${isPowerUser or isMember}">
       <span class="nav-icon">➕</span>
       <span class="nav-label">Hinzufügen</span>
     </button>
@@ -95,9 +97,13 @@
     </section>
 
     <!-- Add Word Panel -->
-    <section class="content-panel" data-panel="add" th:if="${isPowerUser}">
+    <section class="content-panel" data-panel="add" th:if="${isPowerUser or isMember}">
       <div class="form-card">
         <h2>Neue Vokabel</h2>
+        <p id="addReadOnlyHint" class="hint-text" style="display:none">
+          Diese Liste gehört jemand anderem und kann nicht verändert werden.
+          Du kannst unter „Liste“ eine Anmerkung schicken.
+        </p>
         <form id="addForm">
           <div class="form-group">
             <label for="word">Wort (Original)</label>
@@ -114,9 +120,35 @@
 
     <!-- List Panel -->
     <section class="content-panel" data-panel="list">
+      <div id="inboxCard" class="list-card inbox-card" style="display:none">
+        <h2>📝 Offene Anmerkungen zu deinen Listen</h2>
+        <ul id="inbox" class="comment-list"></ul>
+      </div>
+
       <div class="list-card">
-        <h2>Meine Vokabeln</h2>
+        <h2 id="listTitle">Vokabeln</h2>
+        <p id="listMeta" class="hint-text"></p>
+        <div id="listOwnerControls" style="display:none">
+          <label class="toggle-control">
+            <input type="checkbox" id="publishToggle" />
+            <span>🌍 Veröffentlicht (andere können die Liste sehen)</span>
+          </label>
+        </div>
         <ul id="list" class="vocab-list"></ul>
+        <button id="deleteListBtn" class="btn-danger-link" style="display:none">Liste löschen</button>
+      </div>
+
+      <div id="commentsCard" class="list-card comments-card" style="display:none">
+        <h2>Anmerkungen</h2>
+        <p id="commentsHint" class="hint-text"></p>
+        <ul id="comments" class="comment-list"></ul>
+        <form id="commentForm" style="display:none">
+          <div class="form-group">
+            <label for="commentText">Neue Anmerkung</label>
+            <textarea id="commentText" rows="3" maxlength="2000" placeholder="z.B. „Apfel“ ist falsch geschrieben…" required></textarea>
+          </div>
+          <button type="submit" class="btn-primary">Anmerkung senden</button>
+        </form>
       </div>
     </section>
 
@@ -130,7 +162,7 @@
         </div>
         <div class="form-group">
           <label for="userRole">Rolle</label>
-          <input id="userRole" type="text" th:value="${isPowerUser ? 'Hauptbenutzer (Vollzugriff)' : 'Besucher (Lesezugriff)'}" readonly />
+          <input id="userRole" type="text" th:value="${isPowerUser ? 'Hauptbenutzer (Vollzugriff)' : (isMember ? 'Mitnutzer (eigene Listen, Anmerkungen)' : 'Besucher (Lesezugriff)')}" readonly />
         </div>
           <div class="form-group">
               <label for="buildVersion">Build Version</label>
