@@ -31,3 +31,10 @@
   `INSERT INTO app_user(email,password,name,enabled,created_at,updated_at) VALUES ('demo@example.com','<bcrypt>','Demo',1,NOW(),NOW());`
   then `INSERT INTO user_roles(user_id,role) VALUES (<id>,'VISITOR');`
 - Database export job writes to `EXPORT_DIRECTORY` (`/app/exports` in the container, not persisted).
+
+## Pushing to the original repo (os215/vokabel-app)
+- Forge has no stored GitHub credentials; HTTPS push fails. The user supplies an SSH key per ticket. Load it only into a
+  short-lived `ssh-agent` (`ssh-add -` from stdin, never write it to disk/repo), push via
+  `git@github.com:os215/vokabel-app.git`, then `ssh-agent -k`.
+- Upstream `main` moves on its own (Dependabot), so push Forge's `main` to branch `forge-updates` and merge via PR
+  instead of pushing to upstream `main` (ticket #41).
