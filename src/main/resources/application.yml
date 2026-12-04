@@ -59,3 +59,7 @@ export:
 scan:
   tesseract-command: ${TESSERACT_COMMAND:tesseract}
   timeout-seconds: 60
+
+# Test data (ten sample vocabularies, only inserted into an empty database; enabled in the Forge preview)
+testdata:
+  enabled: ${TESTDATA_ENABLED:false}

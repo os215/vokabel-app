@@ -62,6 +62,10 @@
   For a dev login you can also insert a user into MariaDB once the app has created the tables (password = BCrypt hash):
   `INSERT INTO app_user(email,password,name,enabled,created_at,updated_at) VALUES ('demo@example.com','<bcrypt>','Demo',1,NOW(),NOW());`
   then `INSERT INTO user_roles(user_id,role) VALUES (<id>,'VISITOR');`
+- Test data (ticket #47): `testdata/TestDataSeeder` (ApplicationRunner, only when `testdata.enabled=true` /
+  env `TESTDATA_ENABLED`, default false; set to "true" in `.forge/compose.yml`) inserts the published list
+  "Testvokabeln Englisch" with 10 words, owner `Moin` (bootstrap admin, override via `testdata.owner`), but only if
+  `vocab_list` is empty – restarts or existing data are left untouched.
 - Database export job writes to `EXPORT_DIRECTORY` (`/app/exports` in the container, not persisted).
 
 ## Pushing to the original repo (os215/vokabel-app)
