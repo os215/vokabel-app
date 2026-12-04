@@ -46,10 +46,12 @@
   `app.js`). The browser shrinks the photo (max 2400px JPEG) and posts it to `POST /api/vocab/scan` (multipart
   `image`, `lang` = en/fr/es/it/la). `scan/OcrService` runs the `tesseract` CLI (`<lang>+deu`, `--psm 6`,
   `preserve_interword_spaces=1`, 60s timeout, max 2 parallel) and `scan/VocabTextParser` (unit-tested) splits lines
-  into pairs (`-`, `=`, `:`, `;`, `|`, tab or wide gap). Nothing is saved until the user confirms the editable preview,
+  into pairs (`-`, `=`, `:`, `;`, `|`, tab or wide gap). Phonetic transcriptions (`[…]`, free-standing `/…/`, words with
+  IPA chars) are dropped and replaced by a tab, i.e. they act as the column separator – Tesseract keeps the brackets
+  but garbles the IPA inside (e.g. `[ˈæpl]` → `[’zepl]`), so bracket detection is what matters. Nothing is saved until the user confirms the editable preview,
   which calls `POST /api/vocab/lists/{id}/words/bulk`. Tesseract + language packs are installed in the runtime stage of
   both Dockerfiles (not in the Maven test stage – no OCR in unit tests). Upload limit 10MB (`spring.servlet.multipart`).
-  For a manual OCR check, generate a test image with Pillow in `python:3.12-slim` and curl it to `/api/vocab/scan`.
+  For a manual OCR check, generate a test image with Pillow in `python:3.12-slim` (apt `fonts-dejavu-core` for IPA glyphs) and curl it to `/api/vocab/scan`.
 - Internal email/password accounts are VISITOR or MEMBER; POWERUSER only comes from Azure roles (or the bootstrap login).
   For a dev login you can also insert a user into MariaDB once the app has created the tables (password = BCrypt hash):
   `INSERT INTO app_user(email,password,name,enabled,created_at,updated_at) VALUES ('demo@example.com','<bcrypt>','Demo',1,NOW(),NOW());`

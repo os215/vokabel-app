@@ -8,8 +8,10 @@ import java.util.regex.Pattern;
 /**
  * Turns recognised text (one vocabulary entry per line) into word/translation pairs.
  * Typical layouts: "apple - Apfel", "apple = Apfel", "apple: Apfel", "apple; Apfel" or two columns
- * separated by a wide gap ("apple      Apfel"). Lines without a separator are kept with an empty
- * translation so the user can complete them in the preview.
+ * separated by a wide gap ("apple      Apfel"). Phonetic transcriptions as printed in textbooks
+ * ("apple [ˈæpl] Apfel", "to go out /ˌɡəʊ ˈaʊt/ ausgehen") are dropped; their position serves as the
+ * column separator. Lines without a separator are kept with an empty translation so the user can
+ * complete them in the preview.
  */
 public final class VocabTextParser {
 
@@ -19,7 +21,7 @@ public final class VocabTextParser {
 
     /** Separators in order of preference. The first one that splits a line into two non-empty parts wins. */
     private static final List<Pattern> SEPARATORS = List.of(
-            Pattern.compile("\t+"),
+            Pattern.compile("\\s*\t[\\s\t]*"),
             Pattern.compile("\\s+[-–—]+\\s+"),
             Pattern.compile("\\s*[=≈→]+\\s*"),
             Pattern.compile("\\s*\\|\\s*"),
@@ -27,6 +29,21 @@ public final class VocabTextParser {
             Pattern.compile("\\s*:\\s+"),
             Pattern.compile("\\s{2,}")
     );
+
+    /**
+     * Phonetic transcription: anything in square/curly brackets (OCR sometimes misreads one of the brackets
+     * as "|", "(" or ")"), or between slashes that stand apart from the words ("he/she" is kept).
+     */
+    private static final Pattern PHONETIC = Pattern.compile(
+            "[\\[{][^\\[\\]{}\\n]{0,60}[\\]}|)]"
+            + "|[|(][^\\[\\]{}|()\\n]{0,60}[\\]}]"
+            + "|(?<=^|\\s)/[^/\\n]{1,60}/(?=\\s|$)");
+    /** Words written in IPA characters (in case the transcription is recognised without brackets). */
+    private static final Pattern IPA_WORD = Pattern.compile(
+            "\\S*[ˈˌːəæɑɒɔʌɜɪʊʃʒθðŋɛɡɐʁɲʎʔ]\\S*");
+
+    private static final Pattern SEPARATOR_NEXT_TO_TAB = Pattern.compile(
+            "\\s*[-–—=≈→:;|]*\\s*\t[\\s\t]*[-–—=≈→:;|]*\\s*");
 
     /** Leading numbering or bullets like "1.", "12)", "•", "-", "*". */
     private static final Pattern LEADING_MARK = Pattern.compile("^(?:\\d{1,3}[.)]\\s*|[•·*▪►-]\\s+)");
@@ -42,6 +59,7 @@ public final class VocabTextParser {
         for (String rawLine : text.split("\\R")) {
             String line = rawLine.replace(' ', ' ').strip();
             line = LEADING_MARK.matcher(line).replaceFirst("");
+            line = removePhonetics(line);
             if (!HAS_LETTER.matcher(line).find()) continue;
 
             Pair pair = split(line);
@@ -55,6 +73,14 @@ public final class VocabTextParser {
             pairs.add(new Pair(limit(word), limit(translation)));
         }
         return pairs;
+    }
+
+    /** Replaces phonetic transcriptions with a tab, so they act as the separator between word and translation. */
+    static String removePhonetics(String line) {
+        String result = PHONETIC.matcher(line).replaceAll("\t");
+        result = IPA_WORD.matcher(result).replaceAll("\t");
+        // "apple [ˈæpl] - Apfel": a separator next to the transcription belongs to it
+        return SEPARATOR_NEXT_TO_TAB.matcher(result).replaceAll("\t");
     }
 
     private static Pair split(String line) {

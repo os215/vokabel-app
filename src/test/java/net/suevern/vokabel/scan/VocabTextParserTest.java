@@ -90,4 +90,57 @@ class VocabTextParserTest {
         assertEquals("eng+deu", OcrService.tesseractLanguages("xx; rm -rf /"));
         assertEquals("eng+deu", OcrService.tesseractLanguages(null));
     }
+
+    @Test
+    void dropsPhoneticTranscriptionInColumns() {
+        // Real Tesseract output for a textbook-style page: word, [transcription], translation
+        String text = """
+                apple                [’zepl]                  Apfel
+
+                the weather       [de 'wede]             das Wetter
+                thought             [9>:t]                   Gedanke
+                to go out           /,gau ‘avt/             ausgehen
+                bridge               [brid3]                  Brücke
+                """;
+        assertEquals(List.of(
+                new Pair("apple", "Apfel"),
+                new Pair("the weather", "das Wetter"),
+                new Pair("thought", "Gedanke"),
+                new Pair("to go out", "ausgehen"),
+                new Pair("bridge", "Brücke")
+        ), VocabTextParser.parse(text));
+    }
+
+    @Test
+    void phoneticTranscriptionSeparatesCompactLines() {
+        String text = """
+                apple ['zepl] Apfel
+                church [tf3:tf] Kirche
+                to go out /,gau 'avt/ ausgehen
+                house |haus] Haus
+                """;
+        assertEquals(List.of(
+                new Pair("apple", "Apfel"),
+                new Pair("church", "Kirche"),
+                new Pair("to go out", "ausgehen"),
+                new Pair("house", "Haus")
+        ), VocabTextParser.parse(text));
+    }
+
+    @Test
+    void dropsTranscriptionWrittenInIpaCharacters() {
+        assertEquals(List.of(new Pair("thought", "Gedanke")), VocabTextParser.parse("thought θɔːt Gedanke"));
+        assertEquals(List.of(new Pair("apple", "Apfel")), VocabTextParser.parse("apple [ˈæpl] - Apfel"));
+    }
+
+    @Test
+    void keepsSlashesInsideWordsAndFrenchLigatures() {
+        assertEquals(List.of(new Pair("he/she/it", "er/sie/es")), VocabTextParser.parse("he/she/it - er/sie/es"));
+        assertEquals(List.of(new Pair("un œuf", "ein Ei")), VocabTextParser.parse("un œuf - ein Ei"));
+    }
+
+    @Test
+    void keepsWordWhenOnlyTranscriptionFollows() {
+        assertEquals(List.of(new Pair("apple", "")), VocabTextParser.parse("apple [ˈæpl]"));
+    }
 }
