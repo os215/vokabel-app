@@ -558,3 +558,40 @@ body{
   cursor:pointer;
   text-decoration:underline;
 }
+
+/* Practice result (end of a round) */
+.practice-result{
+  padding:0 24px 24px;
+}
+
+.result-summary{
+  text-align:center;
+  color:var(--text-secondary);
+  margin-bottom:16px;
+}
+
+.wrong-list{
+  list-style:none;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+
+.wrong-list li{
+  display:flex;
+  justify-content:space-between;
+  gap:12px;
+  padding:12px 16px;
+  border-radius:var(--radius-sm);
+  background:rgba(239,68,68,0.08);
+}
+
+.wrong-list .wrong-word{
+  font-weight:600;
+  color:var(--text-primary);
+}
+
+.wrong-list .wrong-translation{
+  color:var(--text-secondary);
+  text-align:right;
+}

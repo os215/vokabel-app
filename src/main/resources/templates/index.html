@@ -84,12 +84,17 @@
           <div id="cardWord" class="word-display"></div>
           <input id="answer" class="answer-input" placeholder="Deine Antwort..." autocomplete="off" />
         </div>
+        <div id="practiceResult" class="practice-result" style="display:none">
+          <p id="resultSummary" class="result-summary"></p>
+          <ul id="wrongList" class="wrong-list"></ul>
+        </div>
         <div id="feedback" class="feedback"></div>
         <div class="card-footer">
           <div id="stats" class="stats-text"></div>
           <div class="practice-actions">
             <button id="check" class="btn-primary">Prüfen</button>
             <button id="markCorrect" class="btn-secondary" style="display:none">Das stimmt</button>
+            <button id="retryWrong" class="btn-primary" style="display:none">Falsche nochmal lernen</button>
             <button id="next" class="btn-secondary">Weiter</button>
           </div>
         </div>
