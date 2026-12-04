@@ -12,6 +12,7 @@
 - `src/test/` – only a dev launcher (`VokabelServerTestApplication`, KeePass/jasypt based) and test resources;
   **there are no real test cases**. `mvn test` just compiles everything.
 - Root `Dockerfile` expects a prebuilt jar in `target/`; Forge uses its own multi-stage `.forge/Dockerfile` instead.
+  Keep `apt-get install --no-install-recommends` in both Dockerfiles (Trivy flags it otherwise).
 
 ## Forge setup
 - `.forge/Dockerfile`: stage `build` (maven:3.9-eclipse-temurin-25, deps in image's ~/.m2), stage `test`
