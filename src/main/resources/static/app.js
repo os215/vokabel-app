@@ -7,6 +7,8 @@ let current = null
 let practiceReverse = false
 let practiceTotal = 0     // number of cards in the current round
 let wrongWords = []       // words answered wrong in the current round
+let learnedSinceGame = 0  // answered words since the last game break (#48)
+let recentWords = []      // distinct words answered since the last game break
 
 // DOM refs
 let listSelector, newListBtn, listEl, addForm, wordIn, transIn, startBtn, reverseToggle
@@ -752,7 +754,20 @@ function showRoundResult() {
   nextBtn.onclick = () => startRound(words)
 }
 
+// Every VokabelGame.GAME_EVERY answered words: offer the game break (can be skipped), then go on
+function maybeOfferGame(then) {
+  const game = window.VokabelGame
+  if (!game || learnedSinceGame < game.GAME_EVERY) return false
+  const focusWords = recentWords.slice()
+  learnedSinceGame = 0
+  recentWords = []
+  answerIn.blur()
+  game.offer({ focusWords, allWords: words, reverse: practiceReverse, onDone: then })
+  return true
+}
+
 function nextCard() {
+  if (maybeOfferGame(() => nextCard())) return
   feedback.textContent = ''
   feedback.className = 'feedback'
   answerIn.value = ''
@@ -939,6 +954,8 @@ document.addEventListener('DOMContentLoaded', () => {
       ? current.alternatives.map(a => (a && a.text ? a.text : (typeof a === 'string' ? a : '')).trim().toLowerCase()).filter(Boolean)
       : (current.alternatives || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
     current.attempts = (current.attempts || 0) + 1
+    learnedSinceGame++
+    if (!recentWords.includes(current)) recentWords.push(current)
     
     checkBtn.style.display = 'none'
     nextBtn.style.display = 'block'

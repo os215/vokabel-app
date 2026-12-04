@@ -60,7 +60,14 @@
   (`isMastered`: correct ≥ half of attempts) and best streak in `localStorage['bestStreak']`.
 - Vocab list rows (ticket #49): the user does NOT want green/red/yellow on vocab rows (`.vocab-list li:nth-child`
   in the #46 block) – they use violet/indigo/blue/sky/purple/fuchsia. Green/red stay only for right/wrong feedback.
-- - Internal email/password accounts are VISITOR or MEMBER; POWERUSER only comes from Azure roles (or the bootstrap login).
+- Game break (ticket #48): `static/game.js` (loaded before `app.js`, exposes `window.VokabelGame`, also
+  `module.exports` for Node checks) – "Ballon-Jagd": 8 rounds, a word + 4 rising balloons with translations, tap the
+  right one within 7s (10–20 points, best in `localStorage['gameBest']`). `app.js` counts checked answers
+  (`learnedSinceGame`, `recentWords`); `nextCard()` calls `maybeOfferGame()` every `GAME_EVERY` (15) answers, which
+  shows the offer overlay (Spielen / Überspringen) and continues via `onDone`. No server calls, stats unchanged.
+  Pure logic `buildGameRounds`/`pointsFor` can be checked with `node:22-alpine` by `require`-ing game.js. CSS block
+  "Game break" at the end of `styles.css`.
+- Internal email/password accounts are VISITOR or MEMBER; POWERUSER only comes from Azure roles (or the bootstrap login).
   For a dev login you can also insert a user into MariaDB once the app has created the tables (password = BCrypt hash):
   `INSERT INTO app_user(email,password,name,enabled,created_at,updated_at) VALUES ('demo@example.com','<bcrypt>','Demo',1,NOW(),NOW());`
   then `INSERT INTO user_roles(user_id,role) VALUES (<id>,'VISITOR');`
