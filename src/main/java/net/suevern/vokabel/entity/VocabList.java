@@ -1,5 +1,6 @@
 package net.suevern.vokabel.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -20,6 +21,15 @@ public class VocabList {
 
     @OneToMany(mappedBy = "vocabList", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<VocabWord> words = new ArrayList<>();
+
+    @OneToMany(mappedBy = "vocabList", cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonIgnore
+    private List<ListComment> comments = new ArrayList<>();
+
+    /**
+     * Whether other users may see the list. Null (lists created before this flag existed) counts as published.
+     */
+    private Boolean published;
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
@@ -65,6 +75,18 @@ public class VocabList {
 
     public void setWords(List<VocabWord> words) {
         this.words = words;
+    }
+
+    public boolean isPublished() {
+        return published == null || published;
+    }
+
+    public void setPublished(boolean published) {
+        this.published = published;
+    }
+
+    public List<ListComment> getComments() {
+        return comments;
     }
 
     public LocalDateTime getCreatedAt() {

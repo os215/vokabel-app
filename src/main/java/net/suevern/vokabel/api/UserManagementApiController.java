@@ -1,8 +1,10 @@
 package net.suevern.vokabel.api;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.suevern.vokabel.entity.User;
 import net.suevern.vokabel.repository.UserRepository;
@@ -47,6 +49,7 @@ public class UserManagementApiController {
         String email = payload.get("email");
         String name = payload.get("name");
         String password = payload.get("password");
+        String role = payload.get("role");
 
         if (email == null || email.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Email is required"));
@@ -64,7 +67,7 @@ public class UserManagementApiController {
 
         try {
             String encodedPassword = passwordEncoder.encode(password);
-            User user = userDetailsService.createUser(email, encodedPassword, name);
+            User user = userDetailsService.createUser(email, encodedPassword, name, role);
             return ResponseEntity.ok(user);
         } catch (Exception e) {
             return ResponseEntity.internalServerError().body(Map.of("error", "Failed to create user: " + e.getMessage()));
@@ -91,6 +94,22 @@ public class UserManagementApiController {
                     user.setUpdatedAt(LocalDateTime.now());
                     userRepository.save(user);
                     return ResponseEntity.ok(user);
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    /** Switches an internal user between VISITOR and MEMBER (Mitnutzer). */
+    @PutMapping("/{id}/role")
+    public ResponseEntity<?> changeRole(@PathVariable Long id, @RequestBody Map<String, String> payload) {
+        String role = payload.get("role");
+        if (role == null || !CustomUserDetailsService.INTERNAL_ROLES.contains(role)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Role must be VISITOR or MEMBER"));
+        }
+        return userRepository.findById(id)
+                .<ResponseEntity<?>>map(user -> {
+                    user.setRoles(new HashSet<>(Set.of(role)));
+                    user.setUpdatedAt(LocalDateTime.now());
+                    return ResponseEntity.ok(userRepository.save(user));
                 })
                 .orElse(ResponseEntity.notFound().build());
     }

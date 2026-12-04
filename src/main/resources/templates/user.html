@@ -24,6 +24,7 @@
     <dt>Role:</dt>
     <dd>
         <span th:if="${isPowerUser}">Power User (Full Access)</span>
+        <span th:if="${isMember}">Mitnutzer (own lists, notes)</span>
         <span th:if="${isVisitor}">Visitor (Read-Only)</span>
     </dd>
     <dt>Remote-Address:</dt>

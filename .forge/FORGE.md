@@ -22,6 +22,7 @@
 - Health: `/actuator/health` (public). `/` redirects (302) to `/login` when not signed in.
 
 ## Gotchas
+- For curl checks: form login needs the `_csrf` token from `/login`; `/api/**` ignores CSRF.
 - `application.yml` uses `issuer-uri` discovery for Azure, which fails at startup without a real tenant
   (and needs internet). Compose overrides this via `SPRING_APPLICATION_JSON`: the `azure` registration is pointed at a
   static provider `azure-static` (Microsoft `common` endpoints) with explicit grant type/redirect URI. An empty
@@ -29,7 +30,14 @@
 - Bootstrap login (ticket #42): while `app_user` is empty, username `Moin` / password `Scheiße` signs in as
   POWERUSER (in-memory, `CustomUserDetailsService`) so the first users can be created at `/users`. It stops working
   as soon as one user exists. Login field is `type="text"` so non-email names are accepted.
-- Internal email/password accounts are always VISITOR; POWERUSER only comes from Azure roles (or the bootstrap login).
+- Roles (ticket #43): POWERUSER (admin, Azure/bootstrap only) sees+edits all lists; MEMBER ("Mitnutzer", internal
+  users, set at `/users` or `PUT /api/users/{id}/role`) owns/edits own lists and sees published lists of others
+  read-only; VISITOR sees published lists only. Rules live in `security/ListAccess` (unit-tested). `VocabList.published`
+  is a nullable Boolean – null (pre-#43 rows) counts as published. Role changes apply at the user's next login.
+- Notes ("Anmerkungen", `entity/ListComment`, `/api/vocab/lists/{id}/comments`, `/api/vocab/comments[/{id}]`):
+  MEMBER/POWERUSER send them on visible lists; visible to author, list owner and admins; owner/admins mark done,
+  author/owner/admins edit/delete. Frontend mirrors permissions in `app.js` (`canEditList`), server enforces them.
+- Internal email/password accounts are VISITOR or MEMBER; POWERUSER only comes from Azure roles (or the bootstrap login).
   For a dev login you can also insert a user into MariaDB once the app has created the tables (password = BCrypt hash):
   `INSERT INTO app_user(email,password,name,enabled,created_at,updated_at) VALUES ('demo@example.com','<bcrypt>','Demo',1,NOW(),NOW());`
   then `INSERT INTO user_roles(user_id,role) VALUES (<id>,'VISITOR');`

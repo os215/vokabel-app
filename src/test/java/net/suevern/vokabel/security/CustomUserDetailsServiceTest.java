@@ -60,4 +60,25 @@ class CustomUserDetailsServiceTest {
         assertEquals(Set.of("ROLE_VISITOR"), details.getAuthorities().stream()
                 .map(a -> a.getAuthority()).collect(java.util.stream.Collectors.toSet()));
     }
+
+    @Test
+    void membersGetMemberRole() {
+        User user = new User("ben@example.com", encoder.encode("secret"), "Ben");
+        user.setRoles(Set.of("MEMBER"));
+        when(userRepository.findByEmail("ben@example.com")).thenReturn(Optional.of(user));
+
+        UserDetails details = service.loadUserByUsername("ben@example.com");
+
+        assertEquals(Set.of("ROLE_MEMBER"), details.getAuthorities().stream()
+                .map(a -> a.getAuthority()).collect(java.util.stream.Collectors.toSet()));
+    }
+
+    @Test
+    void createUserOnlyAllowsInternalRoles() {
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        assertEquals(Set.of("MEMBER"), service.createUser("a@example.com", "x", "A", "member").getRoles());
+        assertEquals(Set.of("VISITOR"), service.createUser("b@example.com", "x", "B", "POWERUSER").getRoles());
+        assertEquals(Set.of("VISITOR"), service.createUser("c@example.com", "x", "C", null).getRoles());
+    }
 }

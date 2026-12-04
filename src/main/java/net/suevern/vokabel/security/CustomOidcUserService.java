@@ -27,6 +27,7 @@ public class CustomOidcUserService extends OidcUserService {
         // Map roles to Spring Security authorities
         boolean hasPowerUserRole = false;
         boolean hasVisitorRole = false;
+        boolean hasMemberRole = false;
 
         for (String role : roles) {
             // Check if user has POWERUSER role
@@ -35,6 +36,13 @@ public class CustomOidcUserService extends OidcUserService {
                 role.equalsIgnoreCase("PowerUser")) {
                 mappedAuthorities.add(new SimpleGrantedAuthority("ROLE_POWERUSER"));
                 hasPowerUserRole = true;
+            }
+            // Check if user has MEMBER (Mitnutzer) role
+            if (role.equalsIgnoreCase("MEMBER") ||
+                role.equalsIgnoreCase("VokabelMember") ||
+                role.equalsIgnoreCase("Mitnutzer")) {
+                mappedAuthorities.add(new SimpleGrantedAuthority("ROLE_MEMBER"));
+                hasMemberRole = true;
             }
             // Check if user has VISITOR role
             if (role.equalsIgnoreCase("VISITOR") ||
@@ -46,7 +54,7 @@ public class CustomOidcUserService extends OidcUserService {
         }
 
         // Default to VISITOR if no role is assigned
-        if (!hasPowerUserRole && !hasVisitorRole) {
+        if (!hasPowerUserRole && !hasMemberRole && !hasVisitorRole) {
             mappedAuthorities.add(new SimpleGrantedAuthority("ROLE_VISITOR"));
         }
 

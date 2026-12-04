@@ -10,8 +10,8 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.util.HashSet;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
@@ -21,6 +21,12 @@ public class CustomUserDetailsService implements UserDetailsService {
      * It has the POWERUSER role so the first real users can be created via /users.
      */
     public static final String BOOTSTRAP_USERNAME = "Moin";
+
+    public static final String ROLE_VISITOR = "VISITOR";
+    /** Mitnutzer: own lists, read-only access to published lists of others, can send notes. */
+    public static final String ROLE_MEMBER = "MEMBER";
+    /** Roles an internal (email/password) user may have. POWERUSER only comes from Azure. */
+    public static final Set<String> INTERNAL_ROLES = Set.of(ROLE_VISITOR, ROLE_MEMBER);
     private static final String BOOTSTRAP_PASSWORD_HASH = new BCryptPasswordEncoder().encode("Scheiße");
 
     private final UserRepository userRepository;
@@ -42,16 +48,9 @@ public class CustomUserDetailsService implements UserDetailsService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with email: " + email));
 
-        // Internal repository users can only be VISITOR
-        Set<GrantedAuthority> authorities = user.getRoles().stream()
-                .filter(role -> "VISITOR".equals(role)) // Only allow VISITOR role
-                .map(role -> new SimpleGrantedAuthority("ROLE_" + role))
-                .collect(Collectors.toSet());
-
-        // Ensure at least VISITOR role is present
-        if (authorities.isEmpty()) {
-            authorities.add(new SimpleGrantedAuthority("ROLE_VISITOR"));
-        }
+        // Internal repository users are VISITOR or MEMBER (Mitnutzer), never POWERUSER
+        String role = user.getRoles().contains(ROLE_MEMBER) ? ROLE_MEMBER : ROLE_VISITOR;
+        Set<GrantedAuthority> authorities = Set.of(new SimpleGrantedAuthority("ROLE_" + role));
 
         return org.springframework.security.core.userdetails.User.builder()
                 .username(user.getEmail())
@@ -62,14 +61,28 @@ public class CustomUserDetailsService implements UserDetailsService {
     }
 
     /**
-     * Creates a new internal user. Internal users can only have VISITOR role.
-     * Any other roles will be ignored and replaced with VISITOR.
+     * Creates a new internal user with the VISITOR role.
      */
     public User createUser(String email, String encodedPassword, String name) {
+        return createUser(email, encodedPassword, name, ROLE_VISITOR);
+    }
+
+    /**
+     * Creates a new internal user. Internal users can only be VISITOR or MEMBER;
+     * any other role is replaced with VISITOR.
+     */
+    public User createUser(String email, String encodedPassword, String name, String role) {
         User user = new User(email, encodedPassword, name);
-        // Internal users are always VISITOR only
-        user.setRoles(Set.of("VISITOR"));
+        user.setRoles(new HashSet<>(Set.of(normalizeRole(role))));
         return userRepository.save(user);
+    }
+
+    /** Maps a requested role to an allowed internal role (defaults to VISITOR). */
+    public static String normalizeRole(String role) {
+        if (role != null && INTERNAL_ROLES.contains(role.trim().toUpperCase(java.util.Locale.ROOT))) {
+            return role.trim().toUpperCase(java.util.Locale.ROOT);
+        }
+        return ROLE_VISITOR;
     }
 
     public boolean userExists(String email) {
