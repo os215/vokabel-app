@@ -4,7 +4,8 @@ COPY target/*.jar /app/app.jar
 
 # Install curl for health checks
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends curl && \
+    apt-get install -y --no-install-recommends curl \
+      tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu tesseract-ocr-fra tesseract-ocr-spa tesseract-ocr-ita tesseract-ocr-lat && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 

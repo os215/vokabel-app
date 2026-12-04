@@ -109,6 +109,10 @@
           Diese Liste gehört jemand anderem und kann nicht verändert werden.
           Du kannst unter „Liste“ eine Anmerkung schicken.
         </p>
+        <div id="addModeSwitch" class="mode-switch" role="tablist">
+          <button type="button" class="mode-btn active" data-mode="manual">✍️ Eingeben</button>
+          <button type="button" class="mode-btn" data-mode="scan">📷 Scannen</button>
+        </div>
         <form id="addForm">
           <div class="form-group">
             <label for="word">Wort (Original)</label>
@@ -120,6 +124,48 @@
           </div>
           <button type="submit" class="btn-primary btn-large">Hinzufügen</button>
         </form>
+
+        <div id="scanPanel" style="display:none">
+          <p class="hint-text">
+            Mach ein Foto von deiner Vokabelliste (am besten gerade von oben, gut beleuchtet, eine Vokabel pro Zeile).
+            Die App liest die Wörter aus – du kannst sie vor dem Speichern noch korrigieren.
+          </p>
+          <div class="form-group">
+            <label for="scanLang">Sprache der Vokabeln</label>
+            <select id="scanLang" class="scan-select">
+              <option value="en">Englisch – Deutsch</option>
+              <option value="fr">Französisch – Deutsch</option>
+              <option value="es">Spanisch – Deutsch</option>
+              <option value="it">Italienisch – Deutsch</option>
+              <option value="la">Latein – Deutsch</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="scanFile">Foto</label>
+            <input id="scanFile" type="file" accept="image/*" />
+          </div>
+          <img id="scanPreview" class="scan-preview" alt="Vorschau" style="display:none" />
+          <button id="scanBtn" type="button" class="btn-primary btn-large" disabled>Foto auswerten</button>
+          <p id="scanStatus" class="hint-text"></p>
+
+          <div id="scanResult" style="display:none">
+            <h3>Erkannte Vokabeln</h3>
+            <p class="hint-text">Prüfe die Wörter. Nur angehakte Zeilen mit Wort und Übersetzung werden übernommen.</p>
+            <div class="scan-table-head">
+              <span></span><span>Wort (Original)</span><span>Übersetzung</span><span></span>
+            </div>
+            <div id="scanRows"></div>
+            <div class="scan-actions">
+              <button id="scanAddRow" type="button" class="btn-secondary">+ Zeile</button>
+              <button id="scanSwap" type="button" class="btn-secondary">⇄ Spalten tauschen</button>
+            </div>
+            <details class="scan-raw">
+              <summary>Erkannter Text</summary>
+              <pre id="scanRawText"></pre>
+            </details>
+            <button id="scanSave" type="button" class="btn-primary btn-large">Vokabeln übernehmen</button>
+          </div>
+        </div>
       </div>
     </section>
 

@@ -4,6 +4,10 @@ server:
   forward-headers-strategy: framework
 
 spring:
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 11MB
   security:
     oauth2:
       client:
@@ -50,3 +54,8 @@ export:
     schedule: ${EXPORT_SCHEDULE:0 0 2 * * ?}  # Daily at 2 AM by default
     format: json  # json or csv
 
+
+# Vocabulary scan (photo -> text via Tesseract, see OcrService)
+scan:
+  tesseract-command: ${TESSERACT_COMMAND:tesseract}
+  timeout-seconds: 60
