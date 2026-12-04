@@ -26,6 +26,8 @@ services:
         "user-info-uri":"https://graph.microsoft.com/oidc/userinfo",
         "user-name-attribute":"sub"}}}}}}}
       EXPORT_DIRECTORY: /app/exports
+      # Insert ten test vocabularies into an empty database (ticket #47, see testdata/TestDataSeeder)
+      TESTDATA_ENABLED: "true"
     depends_on:
       db:
         condition: service_healthy
