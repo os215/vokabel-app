@@ -4,7 +4,7 @@ COPY target/*.jar /app/app.jar
 
 # Install curl for health checks
 RUN apt-get update && \
-    apt-get install -y curl && \
+    apt-get install -y --no-install-recommends curl && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
