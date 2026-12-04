@@ -37,6 +37,11 @@
 - Notes ("Anmerkungen", `entity/ListComment`, `/api/vocab/lists/{id}/comments`, `/api/vocab/comments[/{id}]`):
   MEMBER/POWERUSER send them on visible lists; visible to author, list owner and admins; owner/admins mark done,
   author/owner/admins edit/delete. Frontend mirrors permissions in `app.js` (`canEditList`), server enforces them.
+- Practice flow (`app.js`, ticket #44): `startRound(words)` starts a round (`practiceTotal`, `wrongWords` reset);
+  wrong answers go into `wrongWords` ("Das stimmt" removes them). At the end `showRoundResult()` lists them
+  (`#practiceResult`/`#wrongList`) with buttons "Falsche nochmal lernen" (`#retryWrong`) and "Alle nochmal üben".
+  There is no JS test setup; for logic checks a throwaway Node script with stubbed DOM in `node:22-alpine` works.
+  Static files (`/app.js`) require login.
 - Internal email/password accounts are VISITOR or MEMBER; POWERUSER only comes from Azure roles (or the bootstrap login).
   For a dev login you can also insert a user into MariaDB once the app has created the tables (password = BCrypt hash):
   `INSERT INTO app_user(email,password,name,enabled,created_at,updated_at) VALUES ('demo@example.com','<bcrypt>','Demo',1,NOW(),NOW());`

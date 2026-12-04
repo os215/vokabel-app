@@ -5,10 +5,13 @@ let words = []
 let practiceQueue = []
 let current = null
 let practiceReverse = false
+let practiceTotal = 0     // number of cards in the current round
+let wrongWords = []       // words answered wrong in the current round
 
 // DOM refs
 let listSelector, newListBtn, listEl, addForm, wordIn, transIn, startBtn, reverseToggle
 let practiceCard, practiceSetup, cardWord, answerIn, checkBtn, nextBtn, markCorrect, feedback, stats, statsSummary, progressBar
+let practiceResult, resultSummary, wrongList, retryWrongBtn
 
 // Permissions (mirrors server-side ListAccess; the server enforces them)
 function isOwnList(list) {
@@ -369,8 +372,7 @@ function updateStatsSummary() {
 }
 
 function renderStats() {
-  const total = words.length
-  const done = words.filter(w => w.attempts > 0).length
+  const total = practiceTotal
   const remaining = practiceQueue.length
   if (stats) {
     stats.textContent = `${remaining} übrig · ${total - remaining} von ${total} geschafft`
@@ -379,7 +381,7 @@ function renderStats() {
 
 function updateProgress() {
   if (!progressBar) return
-  const total = words.length
+  const total = practiceTotal
   const remaining = practiceQueue.length
   const progress = total > 0 ? ((total - remaining) / total) * 100 : 0
   progressBar.style.width = progress + '%'
@@ -393,6 +395,65 @@ function shuffle(a) {
   return a
 }
 
+// Start a practice round with the given words (all words or only the wrong ones)
+function startRound(roundWords) {
+  practiceQueue = shuffle(roundWords.slice())
+  practiceTotal = practiceQueue.length
+  wrongWords = []
+  practiceResult.style.display = 'none'
+  retryWrongBtn.style.display = 'none'
+  answerIn.style.display = 'block'
+  nextBtn.textContent = 'Weiter'
+  nextBtn.onclick = () => nextCard()
+  nextCard()
+}
+
+function markWrong(word) {
+  if (!wrongWords.includes(word)) wrongWords.push(word)
+}
+
+function unmarkWrong(word) {
+  wrongWords = wrongWords.filter(w => w !== word)
+}
+
+// End of a round: show the words that were answered wrong and offer to learn them again
+function showRoundResult() {
+  current = null
+  answerIn.style.display = 'none'
+  checkBtn.style.display = 'none'
+  updateProgress()
+  wrongList.innerHTML = ''
+  if (wrongWords.length === 0) {
+    cardWord.textContent = '🎉 Fertig!'
+    resultSummary.textContent = practiceTotal === 1 ? 'Alles richtig – super!' : `Alle ${practiceTotal} Vokabeln richtig – super!`
+    retryWrongBtn.style.display = 'none'
+  } else {
+    cardWord.textContent = '🏁 Runde geschafft'
+    const right = practiceTotal - wrongWords.length
+    resultSummary.textContent = `${right} von ${practiceTotal} richtig. Diese ${wrongWords.length === 1 ? 'Vokabel war' : wrongWords.length + ' Vokabeln waren'} falsch:`
+    wrongWords.forEach(w => {
+      const li = document.createElement('li')
+      const asked = document.createElement('span')
+      asked.className = 'wrong-word'
+      asked.textContent = practiceReverse ? w.translation : w.word
+      const answer = document.createElement('span')
+      answer.className = 'wrong-translation'
+      answer.textContent = practiceReverse ? w.word : w.translation
+      li.append(asked, answer)
+      wrongList.appendChild(li)
+    })
+    const toRetry = wrongWords.slice()
+    retryWrongBtn.textContent = `Falsche nochmal lernen (${toRetry.length})`
+    retryWrongBtn.style.display = 'block'
+    retryWrongBtn.onclick = () => startRound(toRetry)
+  }
+  if (stats) stats.textContent = ''
+  practiceResult.style.display = 'block'
+  nextBtn.textContent = 'Alle nochmal üben'
+  nextBtn.style.display = 'block'
+  nextBtn.onclick = () => startRound(words)
+}
+
 function nextCard() {
   feedback.textContent = ''
   feedback.className = 'feedback'
@@ -402,18 +463,7 @@ function nextCard() {
   markCorrect.style.display = 'none'
   
   if (practiceQueue.length === 0) {
-    cardWord.textContent = '🎉 Fertig!'
-    answerIn.style.display = 'none'
-    checkBtn.style.display = 'none'
-    nextBtn.textContent = 'Nochmal üben'
-    nextBtn.style.display = 'block'
-    nextBtn.onclick = () => {
-      practiceQueue = shuffle(words.slice())
-      answerIn.style.display = 'block'
-      nextBtn.textContent = 'Weiter'
-      nextCard()
-    }
-    current = null
+    showRoundResult()
     return
   }
   
@@ -456,6 +506,10 @@ document.addEventListener('DOMContentLoaded', () => {
   stats = document.getElementById('stats')
   statsSummary = document.getElementById('statsSummary')
   progressBar = document.getElementById('progressBar')
+  practiceResult = document.getElementById('practiceResult')
+  resultSummary = document.getElementById('resultSummary')
+  wrongList = document.getElementById('wrongList')
+  retryWrongBtn = document.getElementById('retryWrong')
 
   // Navigation
   document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -565,12 +619,9 @@ document.addEventListener('DOMContentLoaded', () => {
       return
     }
     practiceReverse = reverseToggle.checked
-    practiceQueue = shuffle(words.slice())
     practiceSetup.style.display = 'none'
     practiceCard.style.display = 'block'
-    checkBtn.style.display = 'block'
-    nextBtn.style.display = 'none'
-    nextCard()
+    startRound(words)
   }
 
   checkBtn.onclick = async () => {
@@ -600,6 +651,7 @@ document.addEventListener('DOMContentLoaded', () => {
       feedback.textContent = `✗ Falsch — richtig: ${practiceReverse ? current.word : current.translation}`
       feedback.className = 'feedback incorrect'
       markCorrect.style.display = 'inline-block'
+      markWrong(current)
     }
     try {
       if (canEditCurrent()) {
@@ -631,6 +683,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // represent alternatives in-memory as array of {text:...} for later checks
     current.alternatives = list.map(t => ({ text: t }))
     current.correct = (current.correct || 0) + 1
+    unmarkWrong(current)
     feedback.textContent = '✓ Richtig (markiert)'
     feedback.className = 'feedback correct'
     markCorrect.style.display = 'none'
@@ -643,8 +696,6 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     renderStats()
   }
-
-  nextBtn.onclick = () => nextCard()
 
   // Enter key to check/next
   answerIn.addEventListener('keypress', (e) => {
