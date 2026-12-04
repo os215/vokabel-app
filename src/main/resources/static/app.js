@@ -148,6 +148,177 @@ async function loadCurrentList() {
   }
 }
 
+// Add panel: manual entry or scanning a photo
+let addMode = 'manual'
+
+function applyAddMode() {
+  const readOnly = !!currentList && !canEditCurrent()
+  const modeSwitch = document.getElementById('addModeSwitch')
+  const scanPanel = document.getElementById('scanPanel')
+  if (modeSwitch) {
+    modeSwitch.style.display = readOnly ? 'none' : ''
+    modeSwitch.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === addMode))
+  }
+  if (addForm) addForm.style.display = (readOnly || addMode !== 'manual') ? 'none' : ''
+  if (scanPanel) scanPanel.style.display = (readOnly || addMode !== 'scan') ? 'none' : ''
+}
+
+// Shrinks a photo in the browser (phone photos are huge) and returns it as JPEG blob
+const SCAN_MAX_SIDE = 2400
+function prepareScanImage(file) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      const scale = Math.min(1, SCAN_MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(img.naturalWidth * scale)
+      canvas.height = Math.round(img.naturalHeight * scale)
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+      canvas.toBlob(blob => resolve(blob || file), 'image/jpeg', 0.9)
+    }
+    // Format the browser can't decode: let the server try the original file
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file) }
+    img.src = url
+  })
+}
+
+function addScanRow(word = '', translation = '') {
+  const rows = document.getElementById('scanRows')
+  const row = document.createElement('div')
+  row.className = 'scan-row'
+  row.innerHTML = `
+    <input type="checkbox" class="scan-row-check" checked title="Übernehmen" />
+    <input type="text" class="scan-row-word" placeholder="Wort" autocomplete="off" />
+    <input type="text" class="scan-row-translation" placeholder="Übersetzung" autocomplete="off" />
+    <button type="button" class="scan-row-remove" title="Zeile entfernen">✕</button>`
+  row.querySelector('.scan-row-word').value = word
+  row.querySelector('.scan-row-translation').value = translation
+  const update = () => {
+    const complete = row.querySelector('.scan-row-word').value.trim() && row.querySelector('.scan-row-translation').value.trim()
+    row.classList.toggle('incomplete', !complete)
+    updateScanSaveButton()
+  }
+  row.querySelectorAll('input').forEach(i => i.addEventListener('input', update))
+  row.querySelector('.scan-row-check').addEventListener('change', update)
+  row.querySelector('.scan-row-remove').onclick = () => { row.remove(); updateScanSaveButton() }
+  rows.appendChild(row)
+  update()
+  return row
+}
+
+function selectedScanPairs() {
+  return [...document.querySelectorAll('#scanRows .scan-row')]
+    .filter(r => r.querySelector('.scan-row-check').checked)
+    .map(r => ({
+      word: r.querySelector('.scan-row-word').value.trim(),
+      translation: r.querySelector('.scan-row-translation').value.trim()
+    }))
+    .filter(p => p.word && p.translation)
+}
+
+function updateScanSaveButton() {
+  const btn = document.getElementById('scanSave')
+  if (!btn) return
+  const n = selectedScanPairs().length
+  btn.disabled = n === 0
+  btn.textContent = n === 1 ? '1 Vokabel übernehmen' : `${n} Vokabeln übernehmen`
+}
+
+function setupScan() {
+  const fileIn = document.getElementById('scanFile')
+  if (!fileIn) return
+  const preview = document.getElementById('scanPreview')
+  const scanBtn = document.getElementById('scanBtn')
+  const status = document.getElementById('scanStatus')
+  const result = document.getElementById('scanResult')
+  const rows = document.getElementById('scanRows')
+
+  document.querySelectorAll('#addModeSwitch .mode-btn').forEach(btn => {
+    btn.onclick = () => { addMode = btn.dataset.mode; applyAddMode() }
+  })
+
+  fileIn.onchange = () => {
+    const file = fileIn.files[0]
+    status.textContent = ''
+    if (preview.src) URL.revokeObjectURL(preview.src)
+    if (!file) {
+      preview.style.display = 'none'
+      preview.removeAttribute('src')
+      scanBtn.disabled = true
+      return
+    }
+    preview.src = URL.createObjectURL(file)
+    preview.style.display = 'block'
+    scanBtn.disabled = false
+  }
+
+  scanBtn.onclick = async () => {
+    const file = fileIn.files[0]
+    if (!file) return
+    scanBtn.disabled = true
+    status.textContent = '⏳ Vokabeln werden erkannt… das kann einige Sekunden dauern.'
+    try {
+      const image = await prepareScanImage(file)
+      const form = new FormData()
+      form.append('image', image, 'scan.jpg')
+      form.append('lang', document.getElementById('scanLang').value)
+      const res = await fetch('/api/vocab/scan', { method: 'POST', body: form })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Das Foto konnte nicht ausgewertet werden.')
+      rows.innerHTML = ''
+      ;(data.pairs || []).forEach(p => addScanRow(p.word, p.translation))
+      document.getElementById('scanRawText').textContent = data.text || ''
+      result.style.display = 'block'
+      const found = (data.pairs || []).length
+      status.textContent = found
+        ? `${found} Zeilen erkannt. Bitte kurz prüfen und dann übernehmen.`
+        : 'Es wurden keine Vokabeln erkannt. Versuche ein schärferes Foto oder trage sie unten von Hand ein.'
+      if (!found) addScanRow()
+      updateScanSaveButton()
+    } catch (e) {
+      status.textContent = '⚠️ ' + e.message
+    } finally {
+      scanBtn.disabled = false
+    }
+  }
+
+  document.getElementById('scanAddRow').onclick = () => addScanRow().querySelector('.scan-row-word').focus()
+
+  document.getElementById('scanSwap').onclick = () => {
+    rows.querySelectorAll('.scan-row').forEach(r => {
+      const w = r.querySelector('.scan-row-word')
+      const t = r.querySelector('.scan-row-translation')
+      ;[w.value, t.value] = [t.value, w.value]
+      w.dispatchEvent(new Event('input'))
+    })
+  }
+
+  document.getElementById('scanSave').onclick = async () => {
+    const pairs = selectedScanPairs()
+    if (!pairs.length) return
+    if (!currentListId) {
+      alert('Bitte wähle oder erstelle eine Liste')
+      return
+    }
+    try {
+      const added = await apiPost(`/api/vocab/lists/${currentListId}/words/bulk`, pairs)
+      await loadCurrentList()
+      rows.innerHTML = ''
+      result.style.display = 'none'
+      fileIn.value = ''
+      fileIn.onchange()
+      status.textContent = `✓ ${added.length} Vokabeln zur Liste „${currentList ? currentList.name : ''}“ hinzugefügt. Du kannst sie jetzt lernen.`
+    } catch (e) {
+      alert('Fehler beim Hinzufügen der Vokabeln')
+    }
+  }
+}
+
 // List header: owner, published state, owner controls
 function renderListHeader() {
   const title = document.getElementById('listTitle')
@@ -158,7 +329,7 @@ function renderListHeader() {
   const addHint = document.getElementById('addReadOnlyHint')
   if (!title) return
   const editable = canEditCurrent()
-  if (addForm) addForm.style.display = (currentList && !editable) ? 'none' : ''
+  applyAddMode()
   if (addHint) addHint.style.display = (currentList && !editable) ? 'block' : 'none'
   if (!currentList) {
     title.textContent = 'Vokabeln'
@@ -612,6 +783,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
   }
+
+  setupScan()
 
   startBtn.onclick = () => {
     if (words.length === 0) {

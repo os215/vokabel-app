@@ -12,7 +12,9 @@ FROM build AS test
 CMD ["mvn", "-B", "test"]
 
 FROM eclipse-temurin:25-jre-jammy AS runtime
-RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/* \
+RUN apt-get update && apt-get install -y --no-install-recommends curl \
+      tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu tesseract-ocr-fra tesseract-ocr-spa tesseract-ocr-ita tesseract-ocr-lat \
+ && rm -rf /var/lib/apt/lists/* \
  && groupadd -r appuser -g 1001 && useradd -r -u 1001 -g appuser appuser \
  && mkdir -p /app/exports && chown -R appuser:appuser /app
 WORKDIR /app

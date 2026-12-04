@@ -6,6 +6,8 @@ import net.suevern.vokabel.entity.VocabWord;
 import net.suevern.vokabel.repository.ListCommentRepository;
 import net.suevern.vokabel.repository.VocabListRepository;
 import net.suevern.vokabel.repository.VocabWordRepository;
+import net.suevern.vokabel.scan.OcrService;
+import net.suevern.vokabel.scan.VocabTextParser;
 import net.suevern.vokabel.security.ListAccess;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -14,8 +16,11 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -26,14 +31,19 @@ public class VocabApiController {
     private final VocabListRepository vocabListRepository;
     private final VocabWordRepository vocabWordRepository;
     private final ListCommentRepository listCommentRepository;
+    private final OcrService ocrService;
 
     private static final int MAX_COMMENT_LENGTH = 2000;
+    private static final int MAX_WORD_LENGTH = 255;
+    private static final int MAX_BULK_WORDS = 500;
+    private static final long MAX_SCAN_BYTES = 10L * 1024 * 1024;
 
     public VocabApiController(VocabListRepository vocabListRepository, VocabWordRepository vocabWordRepository,
-                              ListCommentRepository listCommentRepository) {
+                              ListCommentRepository listCommentRepository, OcrService ocrService) {
         this.vocabListRepository = vocabListRepository;
         this.vocabWordRepository = vocabWordRepository;
         this.listCommentRepository = listCommentRepository;
+        this.ocrService = ocrService;
     }
 
     private ListAccess access(Authentication authentication) {
@@ -139,6 +149,63 @@ public class VocabApiController {
                     return ResponseEntity.ok(word);
                 })
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    /** Adds several words at once (used after scanning a photo). Entries without word or translation are skipped. */
+    @PostMapping("/lists/{listId}/words/bulk")
+    @PreAuthorize("hasAnyRole('POWERUSER', 'MEMBER')")
+    public ResponseEntity<?> addWords(@PathVariable Long listId, @RequestBody List<Map<String, String>> payload, Authentication authentication) {
+        ListAccess access = access(authentication);
+        if (payload.size() > MAX_BULK_WORDS) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Too many words"));
+        }
+        return vocabListRepository.findById(listId)
+                .filter(access::canEdit)
+                .<ResponseEntity<?>>map(list -> {
+                    List<VocabWord> added = new ArrayList<>();
+                    for (Map<String, String> entry : payload) {
+                        String w = entry.get("word") == null ? "" : entry.get("word").strip();
+                        String t = entry.get("translation") == null ? "" : entry.get("translation").strip();
+                        if (w.isEmpty() || t.isEmpty() || w.length() > MAX_WORD_LENGTH || t.length() > MAX_WORD_LENGTH) {
+                            continue;
+                        }
+                        VocabWord word = new VocabWord(w, t);
+                        word.setVocabList(list);
+                        list.getWords().add(word);
+                        added.add(word);
+                    }
+                    list.setUpdatedAt(LocalDateTime.now());
+                    vocabListRepository.save(list);
+                    return ResponseEntity.ok(added);
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    /**
+     * Reads vocabulary from a photo. Nothing is saved here: the client shows the recognised pairs for
+     * correction and then sends them to {@code /lists/{listId}/words/bulk}.
+     */
+    @PostMapping(value = "/scan", consumes = "multipart/form-data")
+    @PreAuthorize("hasAnyRole('POWERUSER', 'MEMBER')")
+    public ResponseEntity<?> scan(@RequestParam("image") MultipartFile image,
+                                  @RequestParam(value = "lang", defaultValue = "en") String lang) {
+        if (image.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Kein Bild hochgeladen."));
+        }
+        if (image.getSize() > MAX_SCAN_BYTES) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Das Bild ist zu groß (max. 10 MB)."));
+        }
+        if (image.getContentType() == null || !image.getContentType().startsWith("image/")) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Bitte ein Foto (JPG oder PNG) hochladen."));
+        }
+        try {
+            String text = ocrService.recognize(image.getBytes(), lang);
+            return ResponseEntity.ok(Map.of("text", text, "pairs", VocabTextParser.parse(text)));
+        } catch (OcrService.OcrException e) {
+            return ResponseEntity.status(422).body(Map.of("error", e.getMessage()));
+        } catch (IOException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Das Bild konnte nicht gelesen werden."));
+        }
     }
 
     @PutMapping("/words/{wordId}")
