@@ -58,6 +58,8 @@
   Motivation in `app.js`: `streak`/`roundScore` badges (`#streakBadge`, `#scoreBadge`), random `PRAISE`/`ENCOURAGE`
   texts via `setFeedback()`, `starsFor()` + `launchConfetti()` in `showRoundResult()`, start card mastery bar
   (`isMastered`: correct ≥ half of attempts) and best streak in `localStorage['bestStreak']`.
+- Vocab list rows (ticket #49): the user does NOT want green/red/yellow on vocab rows (`.vocab-list li:nth-child`
+  in the #46 block) – they use violet/indigo/blue/sky/purple/fuchsia. Green/red stay only for right/wrong feedback.
 - - Internal email/password accounts are VISITOR or MEMBER; POWERUSER only comes from Azure roles (or the bootstrap login).
   For a dev login you can also insert a user into MariaDB once the app has created the tables (password = BCrypt hash):
   `INSERT INTO app_user(email,password,name,enabled,created_at,updated_at) VALUES ('demo@example.com','<bcrypt>','Demo',1,NOW(),NOW());`
