@@ -18,7 +18,7 @@
 - `.forge/Dockerfile`: stage `build` (maven:3.9-eclipse-temurin-25, deps in image's ~/.m2), stage `test`
   (`mvn -B test`; NOT offline – Surefire's JUnit provider isn't prefetched by go-offline), stage `runtime` (temurin 25 JRE, non-root, port 8080).
 - `.forge/compose.yml`: `app` (port 8080) + `db` (mariadb:11, volume `db-data`, healthcheck) + `test`
-  (profile `test`). Test command: `docker compose -f .forge/compose.yml --profile test run --rm --build test`.
+  (profile `test`) + `test-js` (profile `test`, Node JS unit tests). Test command: Maven `test` run, then `test-js` run (see forge.json).
 - Health: `/actuator/health` (public). `/` redirects (302) to `/login` when not signed in.
 
 ## Gotchas
@@ -60,13 +60,17 @@
   (`isMastered`: correct ≥ half of attempts) and best streak in `localStorage['bestStreak']`.
 - Vocab list rows (ticket #49): the user does NOT want green/red/yellow on vocab rows (`.vocab-list li:nth-child`
   in the #46 block) – they use violet/indigo/blue/sky/purple/fuchsia. Green/red stay only for right/wrong feedback.
-- Game break (ticket #48): `static/game.js` (loaded before `app.js`, exposes `window.VokabelGame`, also
-  `module.exports` for Node checks) – "Ballon-Jagd": 8 rounds, a word + 4 rising balloons with translations, tap the
-  right one within 7s (10–20 points, best in `localStorage['gameBest']`). `app.js` counts checked answers
-  (`learnedSinceGame`, `recentWords`); `nextCard()` calls `maybeOfferGame()` every `GAME_EVERY` (15) answers, which
-  shows the offer overlay (Spielen / Überspringen) and continues via `onDone`. No server calls, stats unchanged.
-  Pure logic `buildGameRounds`/`pointsFor` can be checked with `node:22-alpine` by `require`-ing game.js. CSS block
-  "Game break" at the end of `styles.css`.
+- Game breaks (ticket #48): `static/game.js` (loaded before `app.js`, exposes `window.VokabelGame`, also
+  `module.exports` for Node). `app.js` counts checked answers (`learnedSinceGame`, `recentWords`); `nextCard()` calls
+  `maybeOfferGame()` every `GAME_EVERY` (15) answers → offer overlay (Spielen / Überspringen), continues via `onDone`.
+  Games take turns (`GAMES` registry, rotation in `localStorage['gameNext']`, `pickGame` skips games whose
+  `build…()` returns `[]` for the list): 🏹 Ballon-Jagd (bow + arrow shoot at rising balloons, SVG birds in the
+  background), 🃏 Memory (6 pairs, needs 3 with distinct texts), 🔤 Buchstabensalat (answers 2–14 letters), ⚡ Blitz-Runde
+  (30 s Stimmt/Falsch). Shared frame `openGame()` (top bar, skip, timers via `ctx.after/every` cleared on quit, result +
+  record per game in `localStorage['gameBest:<id>']`). No server calls, stats unchanged. CSS block "Game breaks (#48)"
+  at the end of `styles.css`. JS unit tests: `src/test/js/game.test.js` (node:test, no npm), compose service `test-js`
+  (profile test, node:22-alpine, mounts `../src` ro) – part of the Forge test command. Note: Node 22 `--test` needs a
+  glob (`test/js/*.test.js`), a bare directory fails.
 - Internal email/password accounts are VISITOR or MEMBER; POWERUSER only comes from Azure roles (or the bootstrap login).
   For a dev login you can also insert a user into MariaDB once the app has created the tables (password = BCrypt hash):
   `INSERT INTO app_user(email,password,name,enabled,created_at,updated_at) VALUES ('demo@example.com','<bcrypt>','Demo',1,NOW(),NOW());`
