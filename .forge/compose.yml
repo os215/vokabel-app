@@ -54,5 +54,14 @@ services:
       dockerfile: .forge/Dockerfile
       target: test
 
+  # JS unit tests for the game breaks (src/test/js, plain node:test – no npm dependencies)
+  test-js:
+    profiles: ["test"]
+    image: node:22-alpine
+    working_dir: /src
+    volumes:
+      - ../src:/src:ro
+    command: ["node", "--test", "test/js/*.test.js"]
+
 volumes:
   db-data:
