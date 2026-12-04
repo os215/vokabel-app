@@ -52,7 +52,13 @@
   which calls `POST /api/vocab/lists/{id}/words/bulk`. Tesseract + language packs are installed in the runtime stage of
   both Dockerfiles (not in the Maven test stage – no OCR in unit tests). Upload limit 10MB (`spring.servlet.multipart`).
   For a manual OCR check, generate a test image with Pillow in `python:3.12-slim` (apt `fonts-dejavu-core` for IPA glyphs) and curl it to `/api/vocab/scan`.
-- Internal email/password accounts are VISITOR or MEMBER; POWERUSER only comes from Azure roles (or the bootstrap login).
+- Colorful theme (ticket #46): palette/vars at the top of `styles.css` (`--primary` violet, `--primary-dark` pink,
+  `--rainbow` gradient) plus an override block "Colorful theme (#46)" at the end of `styles.css` (nav tabs colored via
+  `--tab` per `data-tab`, animations, confetti, login page `body.login-page`; honors `prefers-reduced-motion`).
+  Motivation in `app.js`: `streak`/`roundScore` badges (`#streakBadge`, `#scoreBadge`), random `PRAISE`/`ENCOURAGE`
+  texts via `setFeedback()`, `starsFor()` + `launchConfetti()` in `showRoundResult()`, start card mastery bar
+  (`isMastered`: correct ≥ half of attempts) and best streak in `localStorage['bestStreak']`.
+- - Internal email/password accounts are VISITOR or MEMBER; POWERUSER only comes from Azure roles (or the bootstrap login).
   For a dev login you can also insert a user into MariaDB once the app has created the tables (password = BCrypt hash):
   `INSERT INTO app_user(email,password,name,enabled,created_at,updated_at) VALUES ('demo@example.com','<bcrypt>','Demo',1,NOW(),NOW());`
   then `INSERT INTO user_roles(user_id,role) VALUES (<id>,'VISITOR');`
