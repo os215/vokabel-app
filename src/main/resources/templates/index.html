@@ -26,7 +26,12 @@
 <body>
   <!-- Header with title and list selector -->
   <header class="app-header">
-    <h1>📚 Vokabel Trainer</h1>
+    <div class="header-title-row">
+      <h1>📚 Vokabel Trainer</h1>
+      <a href="/auswahl" class="selection-chip" title="Klasse oder Fach wechseln" th:if="${selectedClass != null}">
+        <span th:text="${selectedClass + ' · ' + selectedSubject}">7Gb 26/27 · Englisch</span> ✎
+      </a>
+    </div>
     <div class="header-controls">
       <select id="listSelector" class="list-selector">
         <option value="">Lade Listen...</option>
@@ -197,9 +202,17 @@
             <input type="checkbox" id="publishToggle" />
             <span>🌍 Veröffentlicht (andere können die Liste sehen)</span>
           </label>
+          <div class="list-scope">
+            <label>Klasse
+              <select id="listClassSelect"></select>
+            </label>
+            <label>Fach
+              <select id="listSubjectSelect"></select>
+            </label>
+          </div>
         </div>
         <ul id="list" class="vocab-list"></ul>
-        <button id="deleteListBtn" class="btn-danger" style="display:none">🗑 Liste löschen</button>
+        <button id="deleteListBtn" class="btn-delete-list" style="display:none">🗑 Liste löschen</button>
       </div>
 
       <div id="commentsCard" class="list-card comments-card" style="display:none">

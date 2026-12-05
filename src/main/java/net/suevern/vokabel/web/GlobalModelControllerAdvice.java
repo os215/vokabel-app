@@ -4,6 +4,7 @@ import java.security.Principal;
 import java.text.MessageFormat;
 import java.time.Instant;
 
+import net.suevern.vokabel.school.LoginSelection;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -40,6 +41,17 @@ public class GlobalModelControllerAdvice {
             return userDetails.getUsername();
         }
         return null;
+    }
+
+    /** Class and subject chosen at sign-in (#50), shown in the app header. */
+    @ModelAttribute("selectedClass")
+    public String selectedClass() {
+        return LoginSelection.current().schoolClass();
+    }
+
+    @ModelAttribute("selectedSubject")
+    public String selectedSubject() {
+        return LoginSelection.current().subject();
     }
 
     @ModelAttribute("buildVersion")

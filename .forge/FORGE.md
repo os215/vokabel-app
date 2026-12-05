@@ -71,6 +71,16 @@
   at the end of `styles.css`. JS unit tests: `src/test/js/game.test.js` (node:test, no npm), compose service `test-js`
   (profile test, node:22-alpine, mounts `../src` ro) – part of the Forge test command. Note: Node 22 `--test` needs a
   glob (`test/js/*.test.js`), a bare directory fails.
+- Class + subject (ticket #50): login page (`login.html`) has required selects "Klasse" (table `school_class`,
+  `entity/SchoolClass`, seeded with "7Gb 26/27"/"7R 26/27" by `school/SchoolClassSeeder` when empty) and "Fach"
+  (fixed `LoginSelection.SUBJECTS`: Englisch, Französisch). JS copies them into hidden fields of the submitted form (password or
+  Azure); `school/LoginSelectionFilter` (registered in `SecurityConfig` before the OAuth2 redirect filter) validates
+  them on `POST /login` and `/oauth2/authorization/*` (else redirect `/login?auswahl`) and stores them in the HTTP session
+  (survives the session-id change). Signed-in users without a choice are sent from `/` to `/auswahl` (also reachable via
+  the header chip to switch). `VocabList.schoolClass/subject` (null = all, pre-#50 lists); new lists get the session
+  choice; `ListAccess.matchesSelection` hides other classes/subjects from everybody except POWERUSER. Admins manage
+  classes at `/users` (`/api/classes`, last class cannot be deleted; lists of a deleted class keep the name, admin-only).
+  Note: the bootstrap login `Moin` stops working once a user exists – do admin checks before creating test users.
 - Internal email/password accounts are VISITOR or MEMBER; POWERUSER only comes from Azure roles (or the bootstrap login).
   For a dev login you can also insert a user into MariaDB once the app has created the tables (password = BCrypt hash):
   `INSERT INTO app_user(email,password,name,enabled,created_at,updated_at) VALUES ('demo@example.com','<bcrypt>','Demo',1,NOW(),NOW());`

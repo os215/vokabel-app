@@ -1,5 +1,7 @@
 package net.suevern.vokabel;
 
+import net.suevern.vokabel.repository.SchoolClassRepository;
+import net.suevern.vokabel.school.LoginSelectionFilter;
 import net.suevern.vokabel.security.CustomUserDetailsService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -7,6 +9,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
@@ -14,9 +17,11 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     private final CustomUserDetailsService userDetailsService;
+    private final SchoolClassRepository schoolClassRepository;
 
-    public SecurityConfig(CustomUserDetailsService userDetailsService) {
+    public SecurityConfig(CustomUserDetailsService userDetailsService, SchoolClassRepository schoolClassRepository) {
         this.userDetailsService = userDetailsService;
+        this.schoolClassRepository = schoolClassRepository;
     }
 
     @Bean
@@ -57,6 +62,8 @@ public class SecurityConfig {
                         .defaultSuccessUrl("/", true)
                 )
                 .logout(logout -> logout.logoutSuccessUrl("/"))
+                // Class + subject are required at sign-in (#50); runs before the password and Azure login filters
+                .addFilterBefore(new LoginSelectionFilter(schoolClassRepository), OAuth2AuthorizationRequestRedirectFilter.class)
                 .userDetailsService(userDetailsService);
         return http.build();
     }

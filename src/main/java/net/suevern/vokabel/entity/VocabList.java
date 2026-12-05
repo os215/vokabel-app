@@ -31,6 +31,14 @@ public class VocabList {
      */
     private Boolean published;
 
+    /** Class ("Klasse") the list belongs to; null (lists from before classes existed) means every class. */
+    @Column(length = 50)
+    private String schoolClass;
+
+    /** Subject ("Fach", see {@code LoginSelection.SUBJECTS}); null means every subject. */
+    @Column(length = 30)
+    private String subject;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
@@ -83,6 +91,22 @@ public class VocabList {
 
     public void setPublished(boolean published) {
         this.published = published;
+    }
+
+    public String getSchoolClass() {
+        return schoolClass;
+    }
+
+    public void setSchoolClass(String schoolClass) {
+        this.schoolClass = schoolClass;
+    }
+
+    public String getSubject() {
+        return subject;
+    }
+
+    public void setSubject(String subject) {
+        this.subject = subject;
     }
 
     public List<ListComment> getComments() {

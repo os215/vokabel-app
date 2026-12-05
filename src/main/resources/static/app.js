@@ -180,6 +180,46 @@ async function apiDelete(url) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
 }
 
+// Classes and subjects (#50): lists belong to a class and subject; the user picks both at sign-in
+let schoolClasses = []
+let subjects = []
+let mySelection = { schoolClass: null, subject: null }
+
+async function loadClassChoices() {
+  try {
+    const [classes, selection] = await Promise.all([apiGet('/api/classes'), apiGet('/api/classes/selection')])
+    schoolClasses = classes.map(c => c.name)
+    subjects = selection.subjects || []
+    mySelection = { schoolClass: selection.schoolClass, subject: selection.subject }
+  } catch (e) {
+    console.error('Failed to load classes', e)
+  }
+}
+
+function listScopeLabel(list) {
+  return `${list.schoolClass || 'alle Klassen'} · ${list.subject || 'alle Fächer'}`
+}
+
+function fillScopeSelect(select, values, current, allLabel) {
+  select.innerHTML = ''
+  const choices = [...values]
+  if (current && !choices.includes(current)) choices.unshift(current) // e.g. a class that was deleted
+  if (window.isPowerUser || !current) {
+    const all = document.createElement('option')
+    all.value = ''
+    all.textContent = allLabel
+    all.disabled = !window.isPowerUser
+    select.appendChild(all)
+  }
+  choices.forEach(v => {
+    const opt = document.createElement('option')
+    opt.value = v
+    opt.textContent = v
+    select.appendChild(opt)
+  })
+  select.value = current || ''
+}
+
 // Load lists
 async function loadLists() {
   try {
@@ -205,7 +245,7 @@ async function loadLists() {
       groupLists.forEach(list => {
         const opt = document.createElement('option')
         opt.value = list.id
-        opt.textContent = (list.published ? '' : '🔒 ') + list.name
+        opt.textContent = (list.published ? '' : '🔒 ') + list.name + (window.isPowerUser ? ` (${listScopeLabel(list)})` : '')
         group.appendChild(opt)
       })
       listSelector.appendChild(group)
@@ -217,7 +257,7 @@ async function loadLists() {
       lists.forEach(list => {
         const opt = document.createElement('option')
         opt.value = list.id
-        opt.textContent = (list.published ? '' : '🔒 ') + list.name
+        opt.textContent = (list.published ? '' : '🔒 ') + list.name + (window.isPowerUser ? ` (${listScopeLabel(list)})` : '')
         listSelector.appendChild(opt)
       })
     }
@@ -454,10 +494,14 @@ function renderListHeader() {
   }
   title.textContent = currentList.name
   const owner = isOwnList(currentList) ? 'dir' : currentList.ownerEmail
-  meta.textContent = `Erstellt von ${owner} · ${currentList.published ? 'veröffentlicht' : 'privat'}` +
+  meta.textContent = `Erstellt von ${owner} · ${listScopeLabel(currentList)} · ${currentList.published ? 'veröffentlicht' : 'privat'}` +
     (editable ? '' : ' · nur lesen')
   ownerControls.style.display = editable ? 'block' : 'none'
   publishToggle.checked = !!currentList.published
+  if (editable) {
+    fillScopeSelect(document.getElementById('listClassSelect'), schoolClasses, currentList.schoolClass, 'Alle Klassen')
+    fillScopeSelect(document.getElementById('listSubjectSelect'), subjects, currentList.subject, 'Alle Fächer')
+  }
   deleteListBtn.style.display = editable ? 'inline-block' : 'none'
   if (deleteListHeaderBtn) deleteListHeaderBtn.style.display = editable ? 'flex' : 'none'
 }
@@ -875,6 +919,29 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
   }
+  // Class / subject of the current list (owner or admin)
+  ;[['listClassSelect', 'schoolClass'], ['listSubjectSelect', 'subject']].forEach(([id, field]) => {
+    const select = document.getElementById(id)
+    if (!select) return
+    select.onchange = async () => {
+      if (!currentList) return
+      const value = select.value
+      // Non-admins only see lists of the class/subject they signed in with
+      if (!window.isPowerUser && value && value !== mySelection[field] &&
+          !confirm(`Die Liste gehört dann zu „${value}“ und erscheint nur noch, wenn du dich damit anmeldest. Trotzdem ändern?`)) {
+        renderListHeader()
+        return
+      }
+      try {
+        await apiPut(`/api/vocab/lists/${currentList.id}`, { [field]: value })
+        await loadLists()
+      } catch (e) {
+        alert('Fehler beim Speichern')
+        renderListHeader()
+      }
+    }
+  })
+
   const deleteCurrentList = async () => {
     if (!currentList || !canEditCurrent()) return
     const n = words.length
@@ -1041,5 +1108,5 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   })
 
-  loadLists()
+  loadClassChoices().then(loadLists)
 })

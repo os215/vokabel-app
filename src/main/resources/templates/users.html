@@ -267,6 +267,27 @@
       font-size: 48px;
       margin-bottom: 15px;
     }
+    .classes-section {
+      margin-top: 32px;
+      background: white;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 4px 16px rgba(76,29,149,0.08);
+    }
+    .classes-section h2 { margin: 0 0 6px; }
+    .classes-hint { color: #64748b; font-size: 14px; margin: 0 0 14px; }
+    .class-list { list-style: none; padding: 0; margin: 0 0 16px; }
+    .class-list li {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 12px; border-bottom: 1px solid #ede9fe; font-weight: 600;
+    }
+    .class-list li.class-empty { color: #64748b; font-weight: normal; }
+    .class-list button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .add-class-form { display: flex; gap: 10px; flex-wrap: wrap; }
+    .add-class-form input {
+      flex: 1; min-width: 180px; padding: 10px 12px; font-size: 16px;
+      border: 2px solid #ddd6fe; border-radius: 10px;
+    }
   </style>
 </head>
 <body>
@@ -304,6 +325,17 @@
         </tr>
       </tbody>
     </table>
+
+    <!-- Classes (#50): chosen by everybody at sign-in -->
+    <section class="classes-section">
+      <h2>🏫 Klassen</h2>
+      <p class="classes-hint">Diese Klassen stehen bei der Anmeldung zur Auswahl. Listen einer gelöschten Klasse bleiben erhalten, sind aber nur noch für Admins sichtbar.</p>
+      <ul id="classList" class="class-list"><li class="class-empty">Lade Klassen…</li></ul>
+      <form id="addClassForm" class="add-class-form">
+        <input type="text" id="newClassName" maxlength="50" placeholder="z.B. 8Gb 27/28" required aria-label="Neue Klasse" />
+        <button type="submit" class="btn btn-primary">+ Klasse hinzufügen</button>
+      </form>
+    </section>
   </div>
 
   <!-- Create User Modal -->
@@ -386,7 +418,67 @@
     // Load users on page load
     document.addEventListener('DOMContentLoaded', () => {
       loadUsers();
+      loadClasses();
+      document.getElementById('addClassForm').addEventListener('submit', addClass);
     });
+
+    // Classes (#50)
+    async function loadClasses() {
+      const listEl = document.getElementById('classList');
+      try {
+        const response = await fetch('/api/classes');
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const classes = await response.json();
+        listEl.innerHTML = '';
+        classes.forEach(c => {
+          const li = document.createElement('li');
+          const name = document.createElement('span');
+          name.textContent = c.name;
+          const del = document.createElement('button');
+          del.className = 'btn btn-sm btn-danger';
+          del.textContent = 'Löschen';
+          del.disabled = classes.length <= 1;
+          del.title = classes.length <= 1 ? 'Die letzte Klasse kann nicht gelöscht werden' : '';
+          del.onclick = () => deleteClass(c);
+          li.append(name, del);
+          listEl.appendChild(li);
+        });
+      } catch (error) {
+        listEl.innerHTML = '<li class="class-empty">Fehler beim Laden der Klassen</li>';
+      }
+    }
+
+    async function addClass(event) {
+      event.preventDefault();
+      const input = document.getElementById('newClassName');
+      const name = input.value.trim();
+      if (!name) return;
+      const response = await fetch('/api/classes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name })
+      });
+      if (response.ok) {
+        input.value = '';
+        showAlert(`Klasse „${name}“ wurde hinzugefügt.`, 'success');
+        loadClasses();
+      } else {
+        const data = await response.json().catch(() => ({}));
+        showAlert(data.error || 'Fehler beim Hinzufügen der Klasse', 'error');
+      }
+    }
+
+    async function deleteClass(c) {
+      if (!confirm(`Klasse „${c.name}“ wirklich löschen?\n\nSie steht dann bei der Anmeldung nicht mehr zur Auswahl. Ihre Listen bleiben erhalten, sind aber nur noch für Admins sichtbar.`)) return;
+      const response = await fetch('/api/classes/' + c.id, { method: 'DELETE' });
+      if (response.ok) {
+        showAlert(`Klasse „${c.name}“ wurde gelöscht.`, 'success');
+        loadClasses();
+      } else {
+        const data = await response.json().catch(() => ({}));
+        showAlert(data.error || 'Fehler beim Löschen der Klasse', 'error');
+      }
+    }
 
     // Load all users
     async function loadUsers() {

@@ -122,6 +122,24 @@
             margin-bottom: 15px;
             font-size: 14px;
         }
+        .selection-section {
+            margin-bottom: 22px;
+            padding: 16px;
+            border-radius: 16px;
+            background: #f5f3ff;
+            border: 2px dashed #ddd6fe;
+        }
+        .selection-section .form-group:last-child { margin-bottom: 0; }
+        .selection-section select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd6fe;
+            border-radius: 12px;
+            font-size: 16px;
+            background: white;
+        }
+        .selection-section select:invalid { color: #6b7280; }
+        .selection-section select.missing { border-color: var(--error, #ef4444); }
     </style>
 </head>
 <body class="login-page">
@@ -135,13 +153,37 @@
             Ungültiger Benutzername oder Passwort.
         </div>
 
+        <div th:if="${param.auswahl}" class="error-message">
+            Bitte wähle deine Klasse und dein Fach aus.
+        </div>
+
         <div th:if="${param.logout}" class="logout-message">
             Sie wurden erfolgreich abgemeldet.
         </div>
 
+        <!-- Class and subject (#50): required for both ways of signing in, copied into the submitted form -->
+        <div class="selection-section">
+            <div class="form-group">
+                <label for="schoolClass">Klasse</label>
+                <select id="schoolClass" required>
+                    <option value="" disabled selected>Bitte Klasse wählen…</option>
+                    <option th:each="c : ${schoolClasses}" th:value="${c.name}" th:text="${c.name}">7Gb 26/27</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="subject">Fach</label>
+                <select id="subject" required>
+                    <option value="" disabled selected>Bitte Fach wählen…</option>
+                    <option th:each="s : ${subjects}" th:value="${s}" th:text="${s}">Englisch</option>
+                </select>
+            </div>
+        </div>
+
         <!-- OAuth2 Login Section -->
         <div class="oauth-section">
-            <form action="/oauth2/authorization/azure" method="get">
+            <form action="/oauth2/authorization/azure" method="get" class="needs-selection">
+                <input type="hidden" name="schoolClass" />
+                <input type="hidden" name="subject" />
                 <button type="submit" class="btn btn-azure">
                     Mit Azure AD anmelden
                 </button>
@@ -154,7 +196,9 @@
 
         <!-- Form Login Section -->
         <div class="form-section">
-            <form action="/login" method="post">
+            <form action="/login" method="post" class="needs-selection">
+                <input type="hidden" name="schoolClass" />
+                <input type="hidden" name="subject" />
                 <div class="form-group">
                     <label for="username">E-Mail / Benutzername</label>
                     <input type="text" id="username" name="username" required autocomplete="username">
@@ -170,6 +214,36 @@
             </form>
         </div>
     </div>
+    <script>
+        // Prefill the last choice and copy class + subject into whichever login form is submitted
+        (function () {
+            var fields = ['schoolClass', 'subject'];
+            fields.forEach(function (id) {
+                var select = document.getElementById(id);
+                var saved = localStorage.getItem('vokabel-app:' + id);
+                if (saved && Array.prototype.some.call(select.options, function (o) { return o.value === saved && !o.disabled; })) {
+                    select.value = saved;
+                }
+                select.addEventListener('change', function () { select.classList.remove('missing'); });
+            });
+            document.querySelectorAll('form.needs-selection').forEach(function (form) {
+                form.addEventListener('submit', function (e) {
+                    var ok = true;
+                    fields.forEach(function (id) {
+                        var select = document.getElementById(id);
+                        if (!select.value) { select.classList.add('missing'); ok = false; }
+                        form.querySelector('input[name="' + id + '"]').value = select.value;
+                    });
+                    if (!ok) {
+                        e.preventDefault();
+                        document.getElementById(fields.find(function (id) { return !document.getElementById(id).value; })).focus();
+                        return;
+                    }
+                    fields.forEach(function (id) { localStorage.setItem('vokabel-app:' + id, document.getElementById(id).value); });
+                });
+            });
+        })();
+    </script>
 </body>
 </html>
 
