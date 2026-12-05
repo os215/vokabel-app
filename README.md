@@ -40,6 +40,7 @@ http://localhost:8080/login/oauth2/code/azure
 
 - Create and manage vocabulary lists and words
 - Practice in forward and reverse directions
+- Class and subject chosen at sign-in; lists are filtered by them (admins manage classes)
 - Store alternative answers and per-word practice counts
 - Installable Progressive Web App interface
 - POWERUSER-only user administration for internal accounts

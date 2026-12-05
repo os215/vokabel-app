@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Klasse und Fach - Vokabel Trainer</title>
+    <link rel="stylesheet" href="/styles.css">
+    <style>
+        .login-container {
+            max-width: 400px;
+            margin: 50px auto;
+            padding: 28px 24px;
+            background: white;
+            border-radius: 22px;
+            box-shadow: 0 20px 50px rgba(76,29,149,0.35);
+            position: relative;
+            overflow: hidden;
+        }
+        .login-container::before {
+            content: '';
+            position: absolute;
+            left: 0; right: 0; top: 0;
+            height: 6px;
+            background: var(--rainbow);
+        }
+        .login-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .login-header h1 {
+            font-weight: 800;
+            background: linear-gradient(120deg,#7C3AED,#DB2777);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 10px;
+        }
+        .login-header p { color: #64748b; }
+        .login-separator {
+            text-align: center;
+            margin: 20px 0;
+            position: relative;
+        }
+        .login-separator::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: #ddd;
+        }
+        .login-separator span {
+            background: white;
+            padding: 0 15px;
+            position: relative;
+            color: #666;
+            font-size: 14px;
+        }
+        .oauth-section, .form-section {
+            margin-bottom: 20px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-weight: 500;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 12px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        .form-group input:focus {
+            outline: none;
+            border-color: #DB2777;
+            box-shadow: 0 0 0 4px rgba(219,39,119,0.15);
+        }
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 999px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .btn-primary {
+            background: linear-gradient(120deg,#7C3AED,#DB2777);
+            color: white;
+        }
+        .btn-primary:hover {
+            filter: brightness(1.08);
+        }
+        .btn-azure {
+            background-color: #0078d4;
+            color: white;
+        }
+        .btn-azure:hover {
+            background-color: #106ebe;
+        }
+        .error-message {
+            color: #d32f2f;
+            background-color: #ffebee;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+        .logout-message {
+            color: #2e7d32;
+            background-color: #e8f5e9;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+        .selection-section {
+            margin-bottom: 22px;
+            padding: 16px;
+            border-radius: 16px;
+            background: #f5f3ff;
+            border: 2px dashed #ddd6fe;
+        }
+        .selection-section .form-group:last-child { margin-bottom: 0; }
+        .selection-section select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd6fe;
+            border-radius: 12px;
+            font-size: 16px;
+            background: white;
+        }
+        .selection-section select:invalid { color: #6b7280; }
+        .selection-section select.missing { border-color: var(--error, #ef4444); }
+    </style>
+</head>
+<body class="login-page">
+    <div class="login-container">
+        <div class="login-header">
+            <h1>📚 Vokabel Trainer</h1>
+            <p>Wähle deine Klasse und dein Fach</p>
+        </div>
+
+        <div th:if="${param.fehler}" class="error-message">
+            Bitte wähle deine Klasse und dein Fach aus.
+        </div>
+
+        <form th:action="@{/auswahl}" method="post">
+            <div class="selection-section">
+                <div class="form-group">
+                    <label for="schoolClass">Klasse</label>
+                    <select id="schoolClass" name="schoolClass" required>
+                        <option value="" disabled th:selected="${currentClass == null}">Bitte Klasse wählen…</option>
+                        <option th:each="c : ${schoolClasses}" th:value="${c.name}" th:text="${c.name}"
+                                th:selected="${c.name == currentClass}">7Gb 26/27</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="subject">Fach</label>
+                    <select id="subject" name="subject" required>
+                        <option value="" disabled th:selected="${currentSubject == null}">Bitte Fach wählen…</option>
+                        <option th:each="s : ${subjects}" th:value="${s}" th:text="${s}"
+                                th:selected="${s == currentSubject}">Englisch</option>
+                    </select>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Weiter</button>
+        </form>
+        <p th:if="${currentClass != null}" style="text-align:center;margin-top:16px">
+            <a href="/">Abbrechen</a>
+        </p>
+    </div>
+    <script>
+        // Remember the choice for the next login (prefilled on the login page)
+        document.querySelector('form').addEventListener('submit', function () {
+            ['schoolClass', 'subject'].forEach(function (id) {
+                localStorage.setItem('vokabel-app:' + id, document.getElementById(id).value);
+            });
+        });
+    </script>
+</body>
+</html>

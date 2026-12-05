@@ -2,7 +2,10 @@ package net.suevern.vokabel.security;
 
 import net.suevern.vokabel.entity.ListComment;
 import net.suevern.vokabel.entity.VocabList;
+import net.suevern.vokabel.school.LoginSelection;
 import org.springframework.security.core.Authentication;
+
+import java.util.Objects;
 
 /**
  * Access rules for vocabulary lists and their notes ("Anmerkungen").
@@ -12,16 +15,22 @@ import org.springframework.security.core.Authentication;
  *       and can send notes about them.</li>
  *   <li>VISITOR: sees published lists only.</li>
  * </ul>
+ * Everybody but admins only sees lists of the class and subject chosen at sign-in ({@link LoginSelection});
+ * lists without a class or subject (created before #50) are shown for every class or subject.
  */
-public record ListAccess(String email, boolean admin, boolean member) {
+public record ListAccess(String email, boolean admin, boolean member, LoginSelection selection) {
 
     public static final String ROLE_POWERUSER = "ROLE_POWERUSER";
     public static final String ROLE_MEMBER = "ROLE_MEMBER";
 
     public static ListAccess of(Authentication authentication, String email) {
+        return of(authentication, email, LoginSelection.NONE);
+    }
+
+    public static ListAccess of(Authentication authentication, String email, LoginSelection selection) {
         boolean admin = hasAuthority(authentication, ROLE_POWERUSER);
         boolean member = hasAuthority(authentication, ROLE_MEMBER);
-        return new ListAccess(email, admin, member);
+        return new ListAccess(email, admin, member, selection == null ? LoginSelection.NONE : selection);
     }
 
     private static boolean hasAuthority(Authentication authentication, String authority) {
@@ -38,12 +47,21 @@ public record ListAccess(String email, boolean admin, boolean member) {
         return admin || member;
     }
 
+    /** List belongs to the class and subject chosen at sign-in (or has none set). */
+    public boolean matchesSelection(VocabList list) {
+        return matches(list.getSchoolClass(), selection.schoolClass()) && matches(list.getSubject(), selection.subject());
+    }
+
+    private static boolean matches(String listValue, String selected) {
+        return listValue == null || Objects.equals(listValue, selected);
+    }
+
     public boolean canView(VocabList list) {
-        return admin || list.isPublished() || isOwner(list);
+        return admin || (matchesSelection(list) && (list.isPublished() || isOwner(list)));
     }
 
     public boolean canEdit(VocabList list) {
-        return admin || (member && isOwner(list));
+        return admin || (member && isOwner(list) && matchesSelection(list));
     }
 
     /** May send notes about a list they can see. */

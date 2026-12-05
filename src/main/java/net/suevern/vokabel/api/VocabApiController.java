@@ -7,7 +7,9 @@ import net.suevern.vokabel.repository.ListCommentRepository;
 import net.suevern.vokabel.repository.VocabListRepository;
 import net.suevern.vokabel.repository.VocabWordRepository;
 import net.suevern.vokabel.scan.OcrService;
+import net.suevern.vokabel.repository.SchoolClassRepository;
 import net.suevern.vokabel.scan.VocabTextParser;
+import net.suevern.vokabel.school.LoginSelection;
 import net.suevern.vokabel.security.ListAccess;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -32,6 +34,7 @@ public class VocabApiController {
     private final VocabWordRepository vocabWordRepository;
     private final ListCommentRepository listCommentRepository;
     private final OcrService ocrService;
+    private final SchoolClassRepository schoolClassRepository;
 
     private static final int MAX_COMMENT_LENGTH = 2000;
     private static final int MAX_WORD_LENGTH = 255;
@@ -39,15 +42,17 @@ public class VocabApiController {
     private static final long MAX_SCAN_BYTES = 10L * 1024 * 1024;
 
     public VocabApiController(VocabListRepository vocabListRepository, VocabWordRepository vocabWordRepository,
-                              ListCommentRepository listCommentRepository, OcrService ocrService) {
+                              ListCommentRepository listCommentRepository, OcrService ocrService,
+                              SchoolClassRepository schoolClassRepository) {
         this.vocabListRepository = vocabListRepository;
         this.vocabWordRepository = vocabWordRepository;
         this.listCommentRepository = listCommentRepository;
         this.ocrService = ocrService;
+        this.schoolClassRepository = schoolClassRepository;
     }
 
     private ListAccess access(Authentication authentication) {
-        return ListAccess.of(authentication, getUserEmail(authentication));
+        return ListAccess.of(authentication, getUserEmail(authentication), LoginSelection.current());
     }
 
     private String getUserEmail(Authentication authentication) {
@@ -90,6 +95,9 @@ public class VocabApiController {
         // Admin lists are public as before; Mitnutzer lists start private unless requested otherwise
         Object published = payload.get("published");
         list.setPublished(published instanceof Boolean b ? b : access.admin());
+        // New lists belong to the class and subject chosen at sign-in (#50)
+        list.setSchoolClass(access.selection().schoolClass());
+        list.setSubject(access.selection().subject());
         return vocabListRepository.save(list);
     }
 
@@ -114,6 +122,21 @@ public class VocabApiController {
                     }
                     if (payload.get("published") instanceof Boolean published) {
                         list.setPublished(published);
+                    }
+                    // Class / subject: a valid value, or "" for "all" (admins only)
+                    if (payload.get("schoolClass") instanceof String schoolClass) {
+                        String value = schoolClass.strip();
+                        if (value.isEmpty() ? !access.admin() : !schoolClassRepository.existsByName(value)) {
+                            return ResponseEntity.badRequest().<VocabList>build();
+                        }
+                        list.setSchoolClass(value.isEmpty() ? null : value);
+                    }
+                    if (payload.get("subject") instanceof String subject) {
+                        String value = subject.strip();
+                        if (value.isEmpty() ? !access.admin() : !LoginSelection.isSubject(value)) {
+                            return ResponseEntity.badRequest().<VocabList>build();
+                        }
+                        list.setSubject(value.isEmpty() ? null : value);
                     }
                     list.setUpdatedAt(LocalDateTime.now());
                     return ResponseEntity.ok(vocabListRepository.save(list));
