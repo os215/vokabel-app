@@ -1539,7 +1539,6 @@ body{
 .icon-btn.icon-btn-danger{
   font-size:18px;
 }
-.icon-btn.icon-btn-danger:hover,
 .icon-btn.icon-btn-danger:active{
   background:rgba(239,68,68,0.85);
   border-color:rgba(255,255,255,0.9);
@@ -1555,8 +1554,18 @@ body{
   font-weight:600;
   cursor:pointer;
 }
-.btn-danger:hover,
 .btn-danger:active{
   background:var(--error);
   color:#fff;
+}
+/* Hover only on devices with a real mouse, so the button does not stay red after a tap on phones */
+@media (hover:hover){
+  .icon-btn.icon-btn-danger:hover{
+    background:rgba(239,68,68,0.85);
+    border-color:rgba(255,255,255,0.9);
+  }
+  .btn-danger:hover{
+    background:var(--error);
+    color:#fff;
+  }
 }
