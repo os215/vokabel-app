@@ -438,6 +438,7 @@ function renderListHeader() {
   const ownerControls = document.getElementById('listOwnerControls')
   const publishToggle = document.getElementById('publishToggle')
   const deleteListBtn = document.getElementById('deleteListBtn')
+  const deleteListHeaderBtn = document.getElementById('deleteListHeaderBtn')
   const addHint = document.getElementById('addReadOnlyHint')
   if (!title) return
   const editable = canEditCurrent()
@@ -448,6 +449,7 @@ function renderListHeader() {
     meta.textContent = ''
     ownerControls.style.display = 'none'
     deleteListBtn.style.display = 'none'
+    if (deleteListHeaderBtn) deleteListHeaderBtn.style.display = 'none'
     return
   }
   title.textContent = currentList.name
@@ -457,6 +459,7 @@ function renderListHeader() {
   ownerControls.style.display = editable ? 'block' : 'none'
   publishToggle.checked = !!currentList.published
   deleteListBtn.style.display = editable ? 'inline-block' : 'none'
+  if (deleteListHeaderBtn) deleteListHeaderBtn.style.display = editable ? 'flex' : 'none'
 }
 
 // Notes ("Anmerkungen")
@@ -872,19 +875,23 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
   }
-  const deleteListBtn = document.getElementById('deleteListBtn')
-  if (deleteListBtn) {
-    deleteListBtn.onclick = async () => {
-      if (!currentList || !confirm(`Liste „${currentList.name}“ mit allen Vokabeln wirklich löschen?`)) return
-      try {
-        await apiDelete(`/api/vocab/lists/${currentList.id}`)
-        localStorage.removeItem('vokabel-app:currentListId')
-        await loadLists()
-      } catch (e) {
-        alert('Fehler beim Löschen der Liste')
-      }
+  const deleteCurrentList = async () => {
+    if (!currentList || !canEditCurrent()) return
+    const n = words.length
+    const what = n === 1 ? '1 Vokabel' : `${n} Vokabeln`
+    if (!confirm(`Liste „${currentList.name}“ mit ${what} wirklich löschen?\n\nDas kann nicht rückgängig gemacht werden.`)) return
+    try {
+      await apiDelete(`/api/vocab/lists/${currentList.id}`)
+      localStorage.removeItem('vokabel-app:currentListId')
+      await loadLists()
+    } catch (e) {
+      alert('Fehler beim Löschen der Liste')
     }
   }
+  ;['deleteListBtn', 'deleteListHeaderBtn'].forEach(id => {
+    const btn = document.getElementById(id)
+    if (btn) btn.onclick = deleteCurrentList
+  })
 
   // Send a note about the current list
   const commentForm = document.getElementById('commentForm')

@@ -1534,3 +1534,29 @@ body{
   .bird svg{ animation:none !important; }
   .game-birds .bird:nth-child(n){ left:calc(var(--y) * 1.6); }
 }
+
+/* Delete list buttons */
+.icon-btn.icon-btn-danger{
+  font-size:18px;
+}
+.icon-btn.icon-btn-danger:hover,
+.icon-btn.icon-btn-danger:active{
+  background:rgba(239,68,68,0.85);
+  border-color:rgba(255,255,255,0.9);
+}
+.btn-danger{
+  margin-top:16px;
+  padding:10px 18px;
+  border:2px solid var(--error);
+  border-radius:var(--radius-md, 12px);
+  background:transparent;
+  color:var(--error);
+  font-size:15px;
+  font-weight:600;
+  cursor:pointer;
+}
+.btn-danger:hover,
+.btn-danger:active{
+  background:var(--error);
+  color:#fff;
+}
