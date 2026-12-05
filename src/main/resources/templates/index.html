@@ -32,6 +32,7 @@
         <option value="">Lade Listen...</option>
       </select>
       <button id="newListBtn" class="icon-btn" title="Neue Liste" th:if="${isPowerUser or isMember}">+</button>
+      <button id="deleteListHeaderBtn" class="icon-btn icon-btn-danger" title="Liste löschen" aria-label="Liste löschen" style="display:none" th:if="${isPowerUser or isMember}">🗑</button>
     </div>
   </header>
 
@@ -198,7 +199,7 @@
           </label>
         </div>
         <ul id="list" class="vocab-list"></ul>
-        <button id="deleteListBtn" class="btn-danger-link" style="display:none">Liste löschen</button>
+        <button id="deleteListBtn" class="btn-danger" style="display:none">🗑 Liste löschen</button>
       </div>
 
       <div id="commentsCard" class="list-card comments-card" style="display:none">
